@@ -13,7 +13,7 @@ public static class EnemyWaveValidation
         Require(chapter != null && chapter.waves != null && chapter.waves.Count == 15,
             "Chapter 1 must reference 15 waves.");
 
-        HashSet<EnemyData> previousEnemies = new();
+        HashSet<CombatDefinition> previousEnemies = new();
         foreach (WaveData wave in chapter.waves)
         {
             Require(wave != null && wave.timeLines != null && wave.timeLines.Count > 0,
@@ -28,7 +28,7 @@ public static class EnemyWaveValidation
                     wave.name + ": timelines must be contiguous.");
                 Require(timeline.enemyData != null && timeline.enemyData.Count > 0,
                     wave.name + ": enemy data is missing.");
-                foreach (EnemyData enemy in timeline.enemyData)
+                foreach (CombatDefinition enemy in timeline.enemyData)
                 {
                     Require(enemy != null && enemy.enemyPrefab != null &&
                         enemy.enemyPrefab.GetComponent<Enemy>() != null,
@@ -36,10 +36,10 @@ public static class EnemyWaveValidation
                     string assetPath = AssetDatabase.GetAssetPath(enemy);
                     Require(!assetPath.Contains("Chapter1_15Waves/Enemies/"),
                         wave.name + ": use shared base enemy data rather than tier copies.");
-                    if (enemy is RangedEnemyData ranged && ranged.attackType == RangedAttackType.Projectile)
+                    if (enemy.kind == CombatKind.Ranged && enemy.attackType == RangedAttackType.Projectile)
                     {
-                        Require(ranged.projectilePrefab != null &&
-                            ranged.projectilePrefab.GetComponent<Projectile>() != null,
+                        Require(enemy.projectilePrefab != null &&
+                            enemy.projectilePrefab.GetComponent<Projectile>() != null,
                             enemy.name + ": projectile prefab is missing.");
                     }
                     if (wave.boss == null)
@@ -53,9 +53,10 @@ public static class EnemyWaveValidation
         Debug.Log("[EnemyWaveValidation] PASS: Chapter 1 waves, boss, and enemy references are valid.");
     }
 
-    private static void ValidateBossWave(WaveData wave, HashSet<EnemyData> previousEnemies)
+    private static void ValidateBossWave(WaveData wave, HashSet<CombatDefinition> previousEnemies)
     {
         GameObject prefab = wave.boss.enemyPrefab;
+        Require(wave.boss.pattern != null, wave.name + ": boss pattern is missing.");
         Require(prefab != null && prefab.GetComponent<BossEnemy>() != null,
             wave.name + ": boss prefab is missing.");
         Require(Mathf.Approximately(wave.boss.maxHealth, 5000f), wave.name + ": boss health must be 5000.");

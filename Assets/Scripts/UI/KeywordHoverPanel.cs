@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,12 +12,19 @@ public sealed class KeywordHoverPanel : MonoBehaviour
     [SerializeField, Min(80f)] private float maxWidth = 380f;
 
     public RectTransform Rect => (RectTransform)transform;
+    private string fullTitle;
+    private string fullDescription;
+    private int[] titleLetters;
+    private int[] descriptionLetters;
+    internal int LetterCount => titleLetters.Length + descriptionLetters.Length;
 
     public void Bind(TooltipKeyword data)
     {
-        title.text = data.keyword;
+        title.text = fullTitle = data.keyword ?? string.Empty;
         title.color = data.highlightColor;
-        description.text = data.description;
+        description.text = fullDescription = data.description ?? string.Empty;
+        titleLetters = StringInfo.ParseCombiningCharacters(fullTitle);
+        descriptionLetters = StringInfo.ParseCombiningCharacters(fullDescription);
         icon.sprite = data.icon;
         icon.gameObject.SetActive(data.icon != null);
 
@@ -36,5 +44,18 @@ public sealed class KeywordHoverPanel : MonoBehaviour
         float bodyHeight = description.preferredHeight;
         body.sizeDelta = new Vector2(contentWidth, bodyHeight);
         Rect.sizeDelta = new Vector2(width, padding * 2f + headerHeight + rowGap + bodyHeight);
+    }
+
+    internal int Reveal(int letters)
+    {
+        title.text = VisiblePrefix(fullTitle, titleLetters, letters);
+        description.text = VisiblePrefix(fullDescription, descriptionLetters, letters - titleLetters.Length);
+        return LetterCount;
+    }
+
+    private static string VisiblePrefix(string text, int[] offsets, int count)
+    {
+        if (count <= 0) return string.Empty;
+        return count >= offsets.Length ? text : text.Substring(0, offsets[count]);
     }
 }

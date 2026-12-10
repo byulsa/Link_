@@ -3,10 +3,12 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public class CodeBlockTooltip : MonoBehaviour
 {
+    private const float TooltipScale = 0.9f;
     private static CodeBlockTooltip instance;
     private static bool missingTooltipWarningShown;
 
@@ -20,15 +22,21 @@ public class CodeBlockTooltip : MonoBehaviour
     private TMP_Text descriptionText;
 
     [SerializeField, Min(0f)]
-    private float cursorOffset = 18f;
+    private float iconGap = 4f;
 
     [SerializeField, Min(0f)]
     private float screenMargin = 12f;
+    [SerializeField, Min(0.01f)] private float expandDuration = 0.2f;
+    [SerializeField, Min(1f)] private float lettersPerSecond = 100f;
 
     private RectTransform rectTransform;
     private RectTransform canvasRectTransform;
     private Canvas canvas;
-    private Vector2 pointerPosition;
+    private Rect iconBounds;
+    private Vector3 expandedScale;
+    private float animationTime;
+    private int visibleLetters;
+    private int totalLetters;
     private readonly Vector3[] worldCorners = new Vector3[4];
     private bool showRequested;
     private Image weaponSilhouette;
@@ -54,6 +62,9 @@ public class CodeBlockTooltip : MonoBehaviour
 
         instance = this;
         rectTransform = transform as RectTransform;
+        if (rectTransform != null)
+            expandedScale = rectTransform.localScale * TooltipScale;
+
         canvas = GetComponentInParent<Canvas>();
         canvasRectTransform = canvas != null ? canvas.transform as RectTransform : null;
 
@@ -73,19 +84,31 @@ public class CodeBlockTooltip : MonoBehaviour
             instance = null;
     }
 
-    public static void Show(CodeBlock block, Vector2 pointerPosition)
+    internal static Rect GetHoverBounds(Transform source, PointerEventData eventData)
+    {
+        if (source is not RectTransform rect)
+            return new Rect(eventData.position, Vector2.zero);
+
+        Camera eventCamera = eventData.enterEventCamera;
+        Vector2 min = RectTransformUtility.WorldToScreenPoint(eventCamera, rect.TransformPoint(rect.rect.min));
+        Vector2 max = RectTransformUtility.WorldToScreenPoint(eventCamera, rect.TransformPoint(rect.rect.max));
+        return Rect.MinMaxRect(Mathf.Min(min.x, max.x), Mathf.Min(min.y, max.y),
+            Mathf.Max(min.x, max.x), Mathf.Max(min.y, max.y));
+    }
+
+    public static void Show(CodeBlock block, Rect iconBounds)
     {
         if (block == null || block.Definition == null)
             return;
 
         WeaponDefinition weapon = block.LinkedWeapon != null ? block.LinkedWeapon : block.Definition.targetWeapon;
         if (weapon != null)
-            Show(weapon, pointerPosition);
+            Show(weapon, iconBounds);
         else
-            Show(block.Definition, pointerPosition);
+            Show(block.Definition, iconBounds);
     }
 
-    public static void Show(BlockDefinition definition, Vector2 pointerPosition)
+    public static void Show(BlockDefinition definition, Rect iconBounds)
     {
         if (definition == null)
             return;
@@ -95,11 +118,11 @@ public class CodeBlockTooltip : MonoBehaviour
             definition.displayText,
             definition.category.ToString(),
             definition.description,
-            pointerPosition
+            iconBounds
         );
     }
 
-    public static void Show(WeaponDefinition weapon, Vector2 pointerPosition)
+    public static void Show(WeaponDefinition weapon, Rect iconBounds)
     {
         if (weapon == null)
             return;
@@ -113,12 +136,12 @@ public class CodeBlockTooltip : MonoBehaviour
             "Weapon",
             "Weapon",
             weapon.description,
-            pointerPosition,
+            iconBounds,
             weapon
         );
     }
 
-    public static void Show(PassiveItemDefinition passive, Vector2 pointerPosition)
+    public static void Show(PassiveItemDefinition passive, Rect iconBounds)
     {
         if (passive == null)
             return;
@@ -128,15 +151,28 @@ public class CodeBlockTooltip : MonoBehaviour
             passive.itemName,
             "Passive",
             passive.GetFormattedDescription(),
-            pointerPosition
+            iconBounds
         );
     }
 
+    public static void Show(ActiveItemDefinition item, Rect iconBounds, float cooldown)
+    {
+        if (item == null) return;
+        string name = string.IsNullOrWhiteSpace(item.itemName) ? "Active Item" : item.itemName;
+        string title = $"{name}  <size=65%><color=#B7CAD5>CD {cooldown:0.#} s</color></size>";
+        Show(title, name, "Active Item", item.description, iconBounds);
+    }
+
+    public static void ShowDebuff(string name, string description, Rect iconBounds)
+    {
+        Show(name, name, "디버프", description, iconBounds, showKeywords: false);
+    }
+
     private static void Show(string fullName, string fallbackName, string category, string description,
-        Vector2 pointerPosition, WeaponDefinition weapon = null)
+        Rect iconBounds, WeaponDefinition weapon = null, bool showKeywords = true)
     {
         if (instance == null)
-            instance = FindFirstObjectByType<CodeBlockTooltip>(FindObjectsInactive.Include);
+            instance = FindAnyObjectByType<CodeBlockTooltip>(FindObjectsInactive.Include);
 
         if (instance == null)
         {
@@ -164,19 +200,76 @@ public class CodeBlockTooltip : MonoBehaviour
             : fullName;
         instance.categoryText.text = category;
         instance.descriptionText.text = description;
-        instance.pointerPosition = pointerPosition;
+        instance.iconBounds = iconBounds;
         instance.showRequested = true;
         instance.transform.SetAsLastSibling();
         instance.gameObject.SetActive(true);
         instance.showRequested = false;
         instance.SetWeaponSilhouette(weapon);
-        instance.SetKeywordPanels(description);
+        instance.SetKeywordPanels(description, showKeywords);
         Canvas.ForceUpdateCanvases();
+        instance.rectTransform.localScale = instance.expandedScale;
         instance.UpdatePosition();
+        instance.BeginReveal();
         missingTooltipWarningShown = false;
     }
 
-    private void SetKeywordPanels(string description)
+    private void BeginReveal()
+    {
+        animationTime = 0f;
+        visibleLetters = 0;
+        codeNameText.ForceMeshUpdate();
+        categoryText.ForceMeshUpdate();
+        descriptionText.ForceMeshUpdate();
+        totalLetters = codeNameText.textInfo.characterCount + categoryText.textInfo.characterCount +
+            descriptionText.textInfo.characterCount;
+        foreach (KeywordHoverPanel panel in keywordPanels)
+            if (panel.gameObject.activeSelf)
+                totalLetters += panel.LetterCount;
+        RevealText(0);
+        rectTransform.localScale = expandedScale * 0.001f;
+    }
+
+    private void Update()
+    {
+        if (animationTime >= expandDuration && visibleLetters >= totalLetters)
+            return;
+
+        animationTime += Time.unscaledDeltaTime;
+        float expansion = Mathf.Clamp01(animationTime / expandDuration);
+        float eased = 1f - Mathf.Pow(1f - expansion, 3f);
+        rectTransform.localScale = expandedScale * Mathf.Max(0.001f, eased);
+
+        int letters = Mathf.Min(totalLetters,
+            Mathf.FloorToInt(Mathf.Max(0f, animationTime - expandDuration * 0.25f) * lettersPerSecond));
+        if (letters == visibleLetters)
+            return;
+
+        visibleLetters = letters;
+        RevealText(letters);
+    }
+
+    private void RevealText(int letters)
+    {
+        letters -= Reveal(codeNameText, letters);
+        letters -= Reveal(categoryText, letters);
+        letters -= Reveal(descriptionText, letters);
+
+        foreach (KeywordHoverPanel panel in keywordPanels)
+        {
+            if (panel.gameObject.activeSelf)
+                letters -= panel.Reveal(letters);
+        }
+    }
+
+    private static int Reveal(TMP_Text text, int letters)
+    {
+        int length = text.textInfo.characterCount;
+        text.maxVisibleCharacters = Mathf.Clamp(letters, 0, length);
+        return length;
+    }
+
+    private void SetKeywordPanels(string description, bool showKeywords)
     {
         if (keywords == null)
         {
@@ -195,7 +288,7 @@ public class CodeBlockTooltip : MonoBehaviour
         }
 
         var found = new List<TooltipKeyword>();
-        descriptionText.text = keywordPattern == null ? description : keywordPattern.Replace(description ?? "", match =>
+        descriptionText.text = !showKeywords || keywordPattern == null ? description : keywordPattern.Replace(description ?? "", match =>
         {
             if (!keywordsByName.TryGetValue(match.Value, out TooltipKeyword data))
                 return match.Value;
@@ -267,15 +360,6 @@ public class CodeBlockTooltip : MonoBehaviour
         description.anchoredPosition = descriptionPosition - Vector2.right * (previewWidth * 0.5f);
     }
 
-    public static void Move(Vector2 pointerPosition)
-    {
-        if (instance == null || !instance.gameObject.activeSelf)
-            return;
-
-        instance.pointerPosition = pointerPosition;
-        instance.UpdatePosition();
-    }
-
     public static void Hide()
     {
         if (instance != null)
@@ -297,8 +381,11 @@ public class CodeBlockTooltip : MonoBehaviour
         float extraHeight = rootHeight * keywordHeight / Mathf.Max(1f, rectTransform.rect.height);
         float panelHeight = rootHeight + extraHeight;
 
-        bool placeRight = Screen.width - pointerPosition.x >= panelWidth + cursorOffset + screenMargin;
-        bool placeAbove = Screen.height - pointerPosition.y >= panelHeight + cursorOffset + screenMargin;
+        float rightSpace = Screen.width - iconBounds.xMax;
+        float belowSpace = iconBounds.yMin;
+        bool placeRight = rightSpace >= panelWidth + iconGap + screenMargin || rightSpace >= iconBounds.xMin;
+        bool placeAbove = belowSpace < panelHeight + iconGap + screenMargin &&
+            Screen.height - iconBounds.yMax > belowSpace;
         rectTransform.pivot = new Vector2(placeRight ? 0f : 1f, placeAbove ? 0f : 1f);
         foreach (KeywordHoverPanel panel in keywordPanels)
         {
@@ -310,8 +397,8 @@ public class CodeBlockTooltip : MonoBehaviour
         }
 
         Vector2 targetScreenPosition = new Vector2(
-            pointerPosition.x + (placeRight ? cursorOffset : -cursorOffset),
-            pointerPosition.y + (placeAbove ? cursorOffset : -cursorOffset)
+            placeRight ? iconBounds.xMax + iconGap : iconBounds.xMin - iconGap,
+            placeAbove ? iconBounds.yMax + iconGap : iconBounds.yMin - iconGap
         );
         targetScreenPosition.x = Mathf.Clamp(
             targetScreenPosition.x,

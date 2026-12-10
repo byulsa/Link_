@@ -18,8 +18,8 @@ public class CodePanel : MonoBehaviour
     private RectTransform codePanelTransform;
     private CodeGrid codeGrid;
     private bool isOpen;
+    public bool IsVisible => isOpen;
     private bool isPreview;
-    private bool isFolded;
     private CodeWorkspace workspace;
     private Vector3 expandedScale;
 
@@ -47,25 +47,24 @@ public class CodePanel : MonoBehaviour
 
     void Update()
     {
-        if (Input.GetKeyDown(PreviewKey) && WaveManager.Instance != null)
+        if (ActiveItemInventoryUI.IsOpen)
+            return;
+
+        WaveManager waveManager = WaveManager.Instance;
+        if (Input.GetKeyDown(PreviewKey) && waveManager != null && !waveManager.HasIntermissionWindow)
         {
-            if (WaveManager.Instance.CanEditCode)
-            {
-                if (isOpen && !isPreview && (codeGrid == null || !codeGrid.TutorialPending))
-                {
-                    isFolded = !isFolded;
-                    SetPanelExpanded(!isFolded, preserveView: true);
-                }
-            }
-            else if (isOpen)
+            if (waveManager.TryReopenCodeEditor())
+                return;
+
+            if (isOpen)
                 CloseCodeEditor();
-            else
+            else if (!waveManager.CanEditCode)
                 SetOpen(true, null, preview: true);
 
             return;
         }
 
-        if (isOpen && !isPreview && !isFolded && Input.GetKeyDown(KeyCode.Delete))
+        if (isOpen && !isPreview && Input.GetKeyDown(KeyCode.Delete))
             codeGrid?.SellSelectedBlock();
 
         if (!Input.GetKeyDown(KeyCode.Escape))
@@ -139,15 +138,14 @@ public class CodePanel : MonoBehaviour
     {
         this.isOpen = isOpen;
         isPreview = isOpen && (preview || (WaveManager.Instance != null && !WaveManager.Instance.CanEditCode));
-        isFolded = false;
         SetPanelExpanded(isOpen, onComplete: onComplete);
         if (!isOpen)
             codeGrid?.SelectBlock(null);
     }
 
-    private void SetPanelExpanded(bool expanded, bool preserveView = false, TweenCallback onComplete = null)
+    private void SetPanelExpanded(bool expanded, TweenCallback onComplete = null)
     {
-        workspace?.SetOpen(expanded, isPreview, preserveView);
+        workspace?.SetOpen(expanded, isPreview);
         if (workspace == null)
             codeGrid?.SetEditingEnabled(expanded && !isPreview);
         if (expanded)

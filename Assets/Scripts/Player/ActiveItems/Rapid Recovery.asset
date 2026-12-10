@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06c9c1f6f2975adc991079fdfad7d365, type: 3}
+  m_Name: Rapid Recovery
+  m_EditorClassIdentifier: Assembly-CSharp::ActiveItemDefinition
+  itemName: Rapid Recovery
+  effect: 2
+  cooldown: 40
+  minimumCooldown: 12
+  damage: 0
+  staminaCost: 30
+  healing: 45
+  range: 1
+  knockback: 0
+  icon: {fileID: -6406979721897279157, guid: c5f1fda1c9e81a54b8d2d0c52f5c6cff, type: 3}
+  description: 3초에 걸쳐 체력을 회복합니다.
+  useEffectPrefab: {fileID: 746780634875311028, guid: 55deb89a404d43a7b6f7791381d2f96b, type: 3}
+  arrivalEffectPrefab: {fileID: 0}
+  acquisitionEffectPrefab: {fileID: 746780634875311028, guid: 55deb89a404d43a7b6f7791381d2f96b, type: 3}
+  sound: {fileID: 8300000, guid: 6cf29bd33e3fdfc23c3d87465fce843b, type: 3}

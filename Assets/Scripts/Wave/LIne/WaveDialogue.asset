@@ -49,4 +49,4 @@ MonoBehaviour:
     font: {fileID: 11400000, guid: feb303a3559bf9441b5f601af038b9fc, type: 2}
     fontSize: 0
     portrait: {fileID: 1679258638, guid: fc6f879ceff9c6a4fb1f08a4617cbbbb, type: 3}
-  completionReward: 1
+  completionReward: 5

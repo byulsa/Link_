@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
@@ -20,10 +21,20 @@ public class PlayerMovement : MonoBehaviour
 
     public Rigidbody2D rb;
 
+    private PlayerDash dash;
+    private bool wasDashing;
     private Vector2 moveInput;
+    private float slowUntil;
+    public bool IsSlowed => Time.time < slowUntil;
+
+    internal void ApplyCommanderSlow()
+    {
+        slowUntil = Time.time + 2f;
+    }
 
     private void Start()
     {
+        dash = GetComponent<PlayerDash>();
         if (!rb)
             rb = GetComponent<Rigidbody2D>();
 
@@ -36,12 +47,28 @@ public class PlayerMovement : MonoBehaviour
         float x = Input.GetAxisRaw("Horizontal");
         float y = Input.GetAxisRaw("Vertical");
 
-        moveInput = new Vector2(x, y).normalized;
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null)
+        {
+            bool left = keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed;
+            bool right = keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed;
+            bool down = keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed;
+            bool up = keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed;
+            if (left || right) x = (right ? 1f : 0f) - (left ? 1f : 0f);
+            if (up || down) y = (up ? 1f : 0f) - (down ? 1f : 0f);
+        }
+
+        bool windowOpen = ActiveItemInventoryUI.IsOpen || WaveManager.Instance?.HasIntermissionWindow == true;
+        moveInput = windowOpen ? Vector2.zero : new Vector2(x, y).normalized;
+        if (!windowOpen && dash) dash.ReadInput(moveInput);
     }
 
     private void FixedUpdate()
     {
-        Vector2 targetVelocity = moveInput * Speed;
+        if (dash && dash.Step(rb, cameraController)) { wasDashing = true; return; }
+        if (wasDashing) { rb.linearVelocity = Vector2.zero; wasDashing = false; }
+        float speedMultiplier = IsSlowed ? 0.8f : 1f;
+        Vector2 targetVelocity = moveInput * (Speed * speedMultiplier);
 
         float rate = moveInput.sqrMagnitude > 0f ? acceleration : deceleration;
 
@@ -52,6 +79,28 @@ public class PlayerMovement : MonoBehaviour
         );
 
         ClampToCamera();
+    }
+
+    internal bool TryBlink(Vector2 offset, out Vector2 start, out Vector2 destination)
+    {
+        start = destination = rb ? rb.position : (Vector2)transform.position;
+        if (!rb || offset.sqrMagnitude <= 0.001f)
+            return false;
+
+        destination = start + offset;
+        if (cameraController)
+            destination = cameraController.ClampPlayerPosition(destination);
+        if ((destination - start).sqrMagnitude <= 0.001f)
+            return false;
+
+        Collider2D body = GetComponent<Collider2D>();
+        if (body && Physics2D.OverlapBox(destination + (Vector2)body.bounds.center - rb.position,
+            body.bounds.size, 0f, LayerMask.GetMask("ArenaCover")))
+            return false;
+
+        rb.position = destination;
+        rb.linearVelocity = Vector2.zero;
+        return true;
     }
 
     private void ClampToCamera()

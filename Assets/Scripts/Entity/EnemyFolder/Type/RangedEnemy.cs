@@ -3,9 +3,7 @@ using UnityEngine;
 
 public class RangedEnemy : Enemy
 {
-    [Header("Ranged Data")]
-    [SerializeField]
-    private RangedEnemyData rangedData;
+    private CombatDefinition rangedData => Data;
 
     [Header("Animation")]
     [SerializeField]
@@ -34,21 +32,10 @@ public class RangedEnemy : Enemy
     {
         base.Awake();
 
-        if (rangedData != null)
-        {
-            InitializeFromData(rangedData);
-        }
-
         if (animator == null)
         {
             animator = GetComponent<Animator>();
         }
-    }
-
-    public override void InitializeFromData(EnemyData data)
-    {
-        base.InitializeFromData(data);
-        rangedData = data as RangedEnemyData;
     }
 
     protected override void OnEnable()
@@ -256,7 +243,7 @@ public class RangedEnemy : Enemy
             Vector2 shotDirection = Quaternion.Euler(0f, 0f, angle) * direction;
             GameObject shot = Instantiate(rangedData.projectilePrefab, GetLaserFirePosition(direction), Quaternion.identity);
             if (shot.TryGetComponent<Projectile>(out var projectile))
-                projectile.Initialize(shotDirection, BaseDamage, PlayerTransform, StatMultiplier);
+                projectile.Initialize(shotDirection, BaseDamage, PlayerTransform);
             else
             {
                 Debug.LogError("[RangedEnemy] Projectile component is missing from projectilePrefab.", shot);
@@ -396,6 +383,15 @@ public class RangedEnemy : Enemy
         isAttacking = false;
 
         StartAttackRecovery();
+    }
+
+    protected override void InterruptAttackWindup()
+    {
+        if (!isAttacking || hasFired)
+            return;
+
+        FinishAttack();
+        ResetAttackAnimation(animator);
     }
 
     protected override void Die(DeathType deathType = DeathType.Normal)

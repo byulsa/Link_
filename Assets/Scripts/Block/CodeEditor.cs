@@ -180,6 +180,10 @@ public class CodeEditor : MonoBehaviour
         foreach (CodeChain chain in chains)
         {
             ValidationResult result = ValidateChain(chain);
+            bool animate = result.IsValid && chain.sourceBlocks.Count > 1;
+            foreach (CodeBlock block in chain.sourceBlocks)
+                block.SetChainMember(animate);
+
             if (result.IsValid)
             {
                 validChainCount++;
@@ -205,6 +209,9 @@ public class CodeEditor : MonoBehaviour
     {
         switch (chain.nodes[0].blockType)
         {
+            case BlockType.ITEM:
+                return CodeValidator.IsValidItemChain(chain.nodes) ? ValidationResult.Success() :
+                    new ValidationResult(false, chain.sourceBlocks, CodeValidator.ItemSyntaxError);
             case BlockType.PL:
                 return CodeValidator.IsValidPlayerStatChain(chain.nodes) ? ValidationResult.Success() :
                     new ValidationResult(false, chain.sourceBlocks, CodeValidator.PlayerStatSyntaxError);

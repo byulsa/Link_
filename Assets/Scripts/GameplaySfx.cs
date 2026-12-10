@@ -17,7 +17,8 @@ public enum GameplaySound
     BossLaser = 10,
     BossSlash = 11,
     BossPhaseBurst = 12,
-    BossPhaseWarning = 13
+    BossPhaseWarning = 13,
+    CommanderAttack = 14
 }
 
 public sealed class GameplaySfx : ScriptableObject

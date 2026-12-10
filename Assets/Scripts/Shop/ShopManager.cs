@@ -8,6 +8,7 @@ public enum ShopItemType
     Weapon,
     Passive,
     MemoryExpansion,
+    Active,
 }
 
 public class ShopManager : MonoBehaviour
@@ -16,6 +17,8 @@ public class ShopManager : MonoBehaviour
     [SerializeField] private CodeGrid grid;
     [SerializeField] private CodeEditor editor;
     [SerializeField] private WeaponManager weaponManager;
+    [SerializeField] private ActiveItemInventory activeInventory;
+    [SerializeField, Min(1)] private int activeItemPrice = 150;
 
     [Header("Shop Layout (DATA EXCHANGE)")]
     [SerializeField] private int topSlotCount = 5;     // 상단: 코드 블록 + 패시브
@@ -24,6 +27,17 @@ public class ShopManager : MonoBehaviour
     [Header("Chapter 2 Memory Expansion")]
     [SerializeField, Min(1)] private int memoryExpansionPrice = 350;
     [SerializeField, Min(1)] private int memoryExpansionSize = 15;
+
+    [Header("Chapter Inflation")]
+    [SerializeField, Min(0f)] private float inflationPerChapter = 0.25f;
+
+    private int ChapterPrice(int basePrice)
+    {
+        int chaptersPassed = Mathf.Max(0, (WaveManager.Instance?.CurrentChapterNumber ?? 1) - 1);
+        double price = Math.Round(basePrice * Math.Pow(1d + inflationPerChapter, chaptersPassed),
+            MidpointRounding.AwayFromZero);
+        return (int)Math.Min(int.MaxValue, price);
+    }
 
     private bool CanOfferMemoryExpansion =>
         WaveManager.Instance != null && WaveManager.Instance.CurrentChapterNumber >= 2 &&
@@ -46,7 +60,6 @@ public class ShopManager : MonoBehaviour
             return;
         }
 
-        // Each top slot independently rolls Value / Code / Passive at 70 / 20 / 10.
         HashSet<PassiveItemDefinition> excludedPassives = new();
         if (PassiveEffectManager.Instance != null)
         {
@@ -54,11 +67,18 @@ public class ShopManager : MonoBehaviour
                 excludedPassives.Add(passive);
         }
 
+        ActiveItemDefinition activeOffer = activeInventory != null ? activeInventory.RollUnownedDrop() : null;
         for (int i = 0; i < topSlotCount; i++)
         {
             if (i == topSlotCount - 1 && CanOfferMemoryExpansion)
             {
-                currentSlots.Add(new ShopSlot(memoryExpansionPrice, memoryExpansionSize));
+                currentSlots.Add(new ShopSlot(ChapterPrice(memoryExpansionPrice), memoryExpansionSize));
+                continue;
+            }
+
+            if (i == 0 && activeOffer != null)
+            {
+                currentSlots.Add(new ShopSlot(activeOffer, ChapterPrice(activeItemPrice)));
                 continue;
             }
 
@@ -70,18 +90,18 @@ public class ShopManager : MonoBehaviour
             }
             if (result.type == ShopItemType.Passive)
             {
-                currentSlots.Add(new ShopSlot(result.passive, result.price));
+                currentSlots.Add(new ShopSlot(result.passive, ChapterPrice(result.price)));
                 excludedPassives.Add(result.passive);
             }
             else
-                currentSlots.Add(new ShopSlot(result.block, result.price, result.value));
+                currentSlots.Add(new ShopSlot(result.block, ChapterPrice(result.price), result.value));
         }
 
         // ── 하단: 무기 고정 ──
         for (int i = 0; i < weaponSlotCount; i++)
         {
             if (dropTable.TrySelectWeaponOnly(out ShopDropTable.ShopDropResult result))
-                currentSlots.Add(new ShopSlot(result.block, result.price, result.value));
+                currentSlots.Add(new ShopSlot(result.block, ChapterPrice(result.price), result.value));
             else
                 currentSlots.Add(null);
         }
@@ -101,6 +121,7 @@ public class ShopManager : MonoBehaviour
             ShopItemType.Block => TryPurchaseBlock(slot, slotIndex),
             ShopItemType.Weapon => TryPurchaseBlock(slot, slotIndex), // 무기도 결국 블록 배치 + 부수 효과
             ShopItemType.Passive => TryPurchasePassive(slot, slotIndex),
+            ShopItemType.Active => TryPurchaseActive(slot, slotIndex),
             ShopItemType.MemoryExpansion => TryPurchaseMemoryExpansion(slot, slotIndex),
             _ => false
         };
@@ -198,6 +219,28 @@ public class ShopManager : MonoBehaviour
         }
 
         passiveEffectManager.Acquire(slot.Passive);
+
+        slot.MarkSold();
+        OnPurchaseSucceeded?.Invoke(slotIndex);
+        return true;
+    }
+
+    private bool TryPurchaseActive(ShopSlot slot, int slotIndex)
+    {
+        PointManager points = PointManager.Instance;
+        if (WaveManager.IsBattleActive || activeInventory == null || slot.Active == null ||
+            activeInventory.HasAcquired(slot.Active) || points == null || !points.TrySpendPoint(slot.Price))
+        {
+            OnPurchaseFailed?.Invoke(slotIndex);
+            return false;
+        }
+
+        if (!activeInventory.TryAcquire(slot.Active))
+        {
+            points.AddPoint(slot.Price);
+            OnPurchaseFailed?.Invoke(slotIndex);
+            return false;
+        }
 
         slot.MarkSold();
         OnPurchaseSucceeded?.Invoke(slotIndex);

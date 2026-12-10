@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 15eb871bb55be1f49a29c00635b0f74b, type: 3}
+  m_Name: CD
+  m_EditorClassIdentifier: Assembly-CSharp::BlockDefinition
+  blockType: 23
+  category: 1
+  icon: {fileID: 0}
+  displayText: CD
+  fullName: Item Cooldown
+  description: 사용 아이템의 재사용 대기시간을 초 단위로 조정합니다.
+  hasValue: 0
+  minValue: 1
+  maxValue: 1
+  targetWeapon: {fileID: 0}
+  shop:
+    available: 1
+    rarity: 0
+    basePrice: 60
+    selectionWeight: 1

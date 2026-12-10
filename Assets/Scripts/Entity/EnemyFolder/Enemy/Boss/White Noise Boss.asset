@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6d924cf486e44926b758926884937a9e, type: 3}
+  m_Name: White Noise Boss
+  m_EditorClassIdentifier: Assembly-CSharp::BossDefinition
+  kind: 0
+  enemyName: White Noise
+  enemyPrefab: {fileID: 2171883001476934377, guid: c4e1d5d954ea4bd29a8a90ec0939c887, type: 3}
+  maxHealth: 12500
+  baseDamage: 22
+  moveSpeed: 4.2
+  knockbackForce: 0
+  knockbackDuration: 0
+  attackRange: 1.9
+  attackCooldown: 1.15
+  attackRecoveryTime: 0.5
+  attackType: 0
+  behavior: 0
+  retreatRange: 3
+  retreatEndRange: 5
+  projectilePrefab: {fileID: 0}
+  projectileCount: 1
+  projectileAngles: []
+  laserMaxDistance: 10
+  laserDamageMultiplier: 1
+  laserWidth: 0.12
+  laserDuration: 0.15
+  laserColor: {r: 1, g: 0, b: 0, a: 1}
+  condition: 2
+  triggerRange: 1.5
+  deathChaseSpeedMultiplier: 1.75
+  explosionRange: 2.5
+  explosionDamage: 30
+  orbitRadius: 2.3
+  orbitDegreesPerSecond: 130
+  approachTolerance: 0.25
+  bladeHitRadius: 0.42
+  hitCooldown: 0.65
+  acidDamage: 15
+  tileAttackFullRow: 1
+  tileAttackLength: 18
+  tileAttackThickness: 2
+  tileWarningTime: 0.7
+  tileImpactTime: 0.25
+  tileAttackColor: {r: 0.08, g: 0.24, b: 0.68, a: 0.95}
+  brokenTraceSprite: {fileID: 0}
+  traceHoldTime: 2
+  traceFadeTime: 0.8
+  PointDropNum: 50
+  pattern: {fileID: 11400000, guid: d5a6b05bd51b4671bd1645b7a1bf5389, type: 2}
+  deathSlowScale: 0.25
+  deathAnticipation: 0.4
+  deathFlashDuration: 0.2
+  deathExplosionTimeout: 3

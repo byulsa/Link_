@@ -8773,7 +8773,7 @@ ParticleSystem:
       properties: 0
       emitProbability: 1
   LightsModule:
-    enabled: 0
+    enabled: 1
     ratio: 0
     light: {fileID: 0}
     randomDistribution: 1
@@ -10034,7 +10034,6 @@ MonoBehaviour:
   knockbackDuration: 0.1
   pointReward: 5
   codeDropTable: {fileID: 11400000, guid: 0916e019a2ae1154c9c85932b0a96a4b, type: 2}
-  suicideData: {fileID: 11400000, guid: c73d36cfa9d2456d84cf839a50b1e158, type: 2}
   animator: {fileID: 8837167240607571209}
   visual: {fileID: 2467599095262713553}
   explosionEffect: {fileID: 1330378769477750062}

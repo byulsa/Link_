@@ -6,7 +6,7 @@ public class WaveTimeLineData
 {
     public float startTime;
     public float endTime;
-    public List<EnemyData> enemyData;
+    public List<CombatDefinition> enemyData;
     [Min(0.5f)] public float spawnInterval = 2f;
     public bool overrideSelfDestructCondition;
     public SelfDestructCondition selfDestructCondition = SelfDestructCondition.OnDeathOrPlayerNearby;
@@ -23,7 +23,7 @@ public class WaveData : ScriptableObject
     [Min(0)] public int bonusPointsPerKill;
 
     [Header("Boss Wave")]
-    public EnemyData boss;
+    public BossDefinition boss;
     public AudioClip bossMusic;
 
     [Header("Intermission Dialogue")]

@@ -56,8 +56,8 @@ public class WaveDialogueView : MonoBehaviour
         if (!IsPlaying)
             return;
 
-        if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) ||
-            Input.GetKeyDown(KeyCode.KeypadEnter))
+        if (!ActiveItemInventoryUI.InventoryHasFocus && (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) ||
+            Input.GetKeyDown(KeyCode.KeypadEnter)))
         {
             Continue();
         }

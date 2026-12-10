@@ -1,174 +1,182 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class WaveRewardManager : MonoBehaviour
 {
-    [Header("References")]
-    [SerializeField]
-    private CodeGrid grid;
+    [SerializeField] private CodeGrid grid;
+    [SerializeField] private CodeEditor editor;
+    [SerializeField] private ShopDropTable stackRewardTable;
+    [SerializeField] private WeaponManager weaponManager;
+    [SerializeField] private ActiveItemInventory activeInventory;
 
-    [SerializeField]
-    private CodeEditor editor;
-
-    [Header("Settings")]
-    [SerializeField, Min(1)]
-    private int maxRewardsPerWave = 8;
-
-    [SerializeField, Min(0)]
-    private int pointPerUnselectedCode = 5;
+    [SerializeField, Min(1)] private int maxRewardsPerWave = 12;
+    [SerializeField, Min(0)] private int extraRewardsPerChapter = 4;
+    [SerializeField, Min(0)] private int pointPerUnselectedCode = 5;
 
     public class RewardEntry
     {
         public BlockDefinition Block;
+        public PassiveItemDefinition Passive;
+        public ActiveItemDefinition Active;
         public int Value;
         public bool IsSelected;
+        public bool IsStackReward;
+        public string Name => Passive != null ? Passive.itemName : Active != null ? Active.itemName :
+            CodeBlock.GetDisplayText(Block, Value);
     }
 
+    private static readonly int[] Thresholds = { 25, 50, 100, 150 };
     private readonly List<RewardEntry> currentRewards = new();
+    private bool collectionPrepared;
 
     public IReadOnlyList<RewardEntry> CurrentRewards => currentRewards;
-
-    // acquiredCount / 2, 최소 1 (보상이 하나도 없으면 0)
-    public int MaxSelectableCount =>
-        currentRewards.Count > 0 ? Mathf.Max(1, currentRewards.Count / 2) : 0;
-
-    public int SelectedCount
+    internal float CodeCellSize => grid != null ? grid.CellSize : 75f;
+    public int DiscardStack { get; private set; }
+    public int StackTier
     {
         get
         {
-            int count = 0;
-
-            foreach (RewardEntry entry in currentRewards)
-            {
-                if (entry.IsSelected)
-                    count++;
-            }
-
-            return count;
+            int tier = 0;
+            while (tier < Thresholds.Length && DiscardStack >= Thresholds[tier]) tier++;
+            return tier;
         }
     }
+    public int NextThreshold => StackTier < Thresholds.Length ? Thresholds[StackTier] : 0;
+    public int CollectionCapacity => maxRewardsPerWave +
+        Mathf.Max(0, (WaveManager.Instance?.CurrentChapterNumber ?? 1) - 1) * extraRewardsPerChapter;
+    public int DiscardableCount => currentRewards.Count(entry => !entry.IsStackReward);
+    public int MaxSelectableCount
+    {
+        get
+        {
+            int count = DiscardableCount;
+            return count == 1 ? 1 : count / 2;
+        }
+    }
+    public int SelectedCount => currentRewards.Count(entry => entry.IsSelected);
 
     public event Action OnRewardAdded;
     public event Action OnSelectionChanged;
     public event Action OnRewardsConfirmed;
 
-    // CodeDropManager 등 Code를 실제로 획득하는 지점에서 호출한다.
     public void AddReward(BlockDefinition block, int value)
     {
-        if (block == null)
+        if (block == null || currentRewards.Count >= CollectionCapacity)
             return;
 
-        if (currentRewards.Count >= maxRewardsPerWave)
-        {
-            Debug.Log(
-                $"[WaveRewardManager] 최대 보상 개수({maxRewardsPerWave}) 초과, 추가 무시: {block.displayText}"
-            );
-
-            return;
-        }
-
-        currentRewards.Add(
-            new RewardEntry
-            {
-                Block = block,
-                Value = value,
-                IsSelected = false,
-            }
-        );
-
+        currentRewards.Add(new RewardEntry { Block = block, Value = value });
         OnRewardAdded?.Invoke();
     }
 
-    // 슬롯 선택/해제. 최대 선택 개수를 넘으면 false를 반환한다.
+    public void PrepareCollection()
+    {
+        if (collectionPrepared) return;
+        collectionPrepared = true;
+        int tier = StackTier;
+        if (tier >= 2 && weaponManager != null && stackRewardTable != null &&
+            stackRewardTable.TrySelectWeaponOnly(out var weapon))
+            currentRewards.Add(new RewardEntry { Block = weapon.block, Value = weapon.value, IsStackReward = true });
+
+        if (tier < 3) return;
+
+        PassiveItemDefinition passive = null;
+        var passives = PassiveEffectManager.Instance;
+        if (passives != null && stackRewardTable != null &&
+            stackRewardTable.TrySelectPassiveOnly(new HashSet<PassiveItemDefinition>(passives.AcquiredPassives), out var result))
+            passive = result.passive;
+
+        ActiveItemDefinition active = activeInventory != null ? activeInventory.RollUnownedDrop() : null;
+        if (passive != null)
+            currentRewards.Add(new RewardEntry { Passive = passive, IsStackReward = true });
+        if (active != null)
+            currentRewards.Add(new RewardEntry { Active = active, IsStackReward = true });
+    }
+
     public bool ToggleSelect(int index)
     {
-        if (index < 0 || index >= currentRewards.Count)
+        if ((uint)index >= currentRewards.Count)
             return false;
 
         RewardEntry entry = currentRewards[index];
-
         if (!entry.IsSelected && SelectedCount >= MaxSelectableCount)
-        {
-            // 최대 선택 개수 초과 - 선택 불가
             return false;
-        }
 
         entry.IsSelected = !entry.IsSelected;
-
         OnSelectionChanged?.Invoke();
-
         return true;
     }
 
-    // Confirm 처리:
-    // 1) 선택된 Code -> CodeEditor를 통해 실제 배치
-    // 2) 선택되지 않은 Code -> Point로 환산하여 PointManager에 지급
-    public void ConfirmSelection()
+    public bool DiscardRewards()
     {
-        ConfirmSelection(true);
+        int count = DiscardableCount;
+        if (currentRewards.Count == 0 || WaveManager.IsBattleActive)
+            return false;
+
+        DiscardStack = (int)Math.Min(int.MaxValue, (long)DiscardStack + count);
+        ClearRewards();
+        return true;
     }
 
-    public void ConvertPendingRewardsToPoints()
-    {
-        ConfirmSelection(false);
-    }
+    public void ConfirmSelection() => ConfirmSelection(true);
+    public void ConvertPendingRewardsToPoints() => ConfirmSelection(false);
 
-    private void ConfirmSelection(bool placeSelectedBlocks)
+    private void ConfirmSelection(bool collect)
     {
-        int unselectedCount = 0;
-
+        int unselectedCodes = 0;
+        bool acquired = false;
         foreach (RewardEntry entry in currentRewards)
         {
-            if (placeSelectedBlocks && entry.IsSelected)
-            {
-                if (!TryPlaceBlock(entry))
-                {
-                    // 배치할 공간이 없는 경우, 중복 지급 없이 Point로 대체 환산한다.
-                    unselectedCount++;
-                }
-            }
-            else
-            {
-                unselectedCount++;
-            }
+            if (collect && entry.IsSelected && TryAcquire(entry))
+                acquired = true;
+            else if (!entry.IsStackReward)
+                unselectedCodes++;
         }
 
-        if (unselectedCount > 0 && PointManager.Instance != null)
-        {
-            int points = unselectedCount * pointPerUnselectedCode;
-            PointManager.Instance.AddPoint(points);
-        }
+        if (acquired) DiscardStack = 0;
+        if (unselectedCodes > 0)
+            PointManager.Instance?.AddPoint(unselectedCodes * pointPerUnselectedCode);
+        ClearRewards();
+    }
 
+    private void ClearRewards()
+    {
         currentRewards.Clear();
-
+        collectionPrepared = false;
         OnRewardsConfirmed?.Invoke();
+    }
+
+    private bool TryAcquire(RewardEntry entry)
+    {
+        if (entry.Active != null)
+            return activeInventory != null && activeInventory.TryAcquire(entry.Active);
+
+        if (entry.Passive != null)
+        {
+            var passives = PassiveEffectManager.Instance;
+            if (passives == null || passives.HasAcquired(entry.Passive)) return false;
+            passives.Acquire(entry.Passive);
+            return true;
+        }
+
+        WeaponDefinition weapon = entry.Block.targetWeapon;
+        if (weapon != null)
+        {
+            if (weaponManager == null || weaponManager.AddWeapon(weapon) == null) return false;
+            bool hasCode = grid != null && grid.GetBlocks().Any(
+                block => block.Definition != null && block.Definition.targetWeapon == weapon);
+            if (!hasCode) TryPlaceBlock(entry);
+            return true;
+        }
+
+        return TryPlaceBlock(entry);
     }
 
     private bool TryPlaceBlock(RewardEntry entry)
     {
-        if (grid == null || editor == null)
-            return false;
-
-        int blockWidth = GetBlockWidth(entry.Block, entry.Value);
-
-        if (!grid.TryFindEmptyPosition(blockWidth, out Vector2Int position))
-        {
-            Debug.Log($"[WaveRewardManager] 공간 부족으로 배치 실패: {entry.Block.displayText}");
-
-            return false;
-        }
-
-        editor.CreateDropBlock(entry.Block, position, entry.Value);
-
-        return true;
-    }
-
-    private int GetBlockWidth(BlockDefinition definition, int value)
-    {
-        if (!definition.hasValue)
-            return definition.displayText.Length;
-
-        return definition.displayText.Length + value.ToString().Length;
+        if (grid == null || editor == null) return false;
+        if (!grid.TryFindEmptyPosition(entry.Name.Length, out Vector2Int position)) return false;
+        return editor.CreateDropBlock(entry.Block, position, entry.Value) != null;
     }
 }

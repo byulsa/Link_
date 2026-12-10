@@ -18,8 +18,9 @@ MonoBehaviour:
     endTime: 22
     enemyData:
     - {fileID: 11400000, guid: 955f030fd5124386aa830502bf2660ef, type: 2}
-    - {fileID: 11400000, guid: 955f030fd5124386aa830502bf2660ef, type: 2}
-    - {fileID: 11400000, guid: 96009af7935d92f45a723c5520ad4d86, type: 2}
+    - {fileID: 11400000, guid: 19435c694971452c8b256abd54fa43ee, type: 2}
+    - {fileID: 11400000, guid: 19435c694971452c8b256abd54fa43ee, type: 2}
+    - {fileID: 11400000, guid: 437bcbe892ed54240a12ad97296abd25, type: 2}
     spawnInterval: 1.05
     overrideSelfDestructCondition: 0
     selfDestructCondition: 2
@@ -27,8 +28,10 @@ MonoBehaviour:
     endTime: 48
     enemyData:
     - {fileID: 11400000, guid: 955f030fd5124386aa830502bf2660ef, type: 2}
+    - {fileID: 11400000, guid: d007055e413e42778ee89349318081e6, type: 2}
     - {fileID: 11400000, guid: 437bcbe892ed54240a12ad97296abd25, type: 2}
-    - {fileID: 11400000, guid: 96009af7935d92f45a723c5520ad4d86, type: 2}
+    - {fileID: 11400000, guid: 19435c694971452c8b256abd54fa43ee, type: 2}
+    - {fileID: 11400000, guid: d007055e413e42778ee89349318081e6, type: 2}
     spawnInterval: 0.95
     overrideSelfDestructCondition: 0
     selfDestructCondition: 2

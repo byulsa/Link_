@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6567730986cc42a3a2b3399541944137, type: 3}
+  m_Name: Interceptor Drone
+  m_EditorClassIdentifier: Assembly-CSharp::CombatDefinition
+  kind: 1
+  enemyName: Interceptor Drone
+  enemyPrefab: {fileID: 6502239556403405395, guid: 75137c28ff3249839f337624c88c65df, type: 3}
+  maxHealth: 125
+  baseDamage: 8
+  moveSpeed: 5
+  knockbackForce: 5
+  knockbackDuration: 0.2
+  attackRange: 10
+  attackCooldown: 2
+  attackRecoveryTime: 0.35
+  attackType: 0
+  behavior: 1
+  retreatRange: 3
+  retreatEndRange: 5
+  projectilePrefab: {fileID: 4196148461194105619, guid: 336505dec95a4dbbbd7a8f02887c73ca, type: 3}
+  projectileCount: 3
+  projectileAngles:
+  - 45
+  - 0
+  - -45
+  laserMaxDistance: 10
+  laserDamageMultiplier: 1
+  laserWidth: 1
+  laserDuration: 0.15
+  laserColor: {r: 1, g: 0.1, b: 0.1, a: 1}
+  condition: 2
+  triggerRange: 1.5
+  deathChaseSpeedMultiplier: 1.75
+  explosionRange: 2.5
+  explosionDamage: 30
+  orbitRadius: 2.3
+  orbitDegreesPerSecond: 130
+  approachTolerance: 0.25
+  bladeHitRadius: 0.42
+  hitCooldown: 0.65
+  acidDamage: 15
+  tileAttackFullRow: 1
+  tileAttackLength: 18
+  tileAttackThickness: 2
+  tileWarningTime: 0.7
+  tileImpactTime: 0.25
+  tileAttackColor: {r: 0.08, g: 0.24, b: 0.68, a: 0.95}
+  brokenTraceSprite: {fileID: 0}
+  traceHoldTime: 2
+  traceFadeTime: 0.8
+  PointDropNum: 11

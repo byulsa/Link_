@@ -4,6 +4,7 @@ public class ShopSlot
     public ShopItemType Type { get; }
     public BlockDefinition Block { get; }
     public PassiveItemDefinition Passive { get; }
+    public ActiveItemDefinition Active { get; }
     public int Price { get; }
     public int Value { get; }
     public bool IsSold { get; private set; }
@@ -20,6 +21,13 @@ public class ShopSlot
     {
         Type = ShopItemType.Passive;
         Passive = passive;
+        Price = price;
+    }
+
+    public ShopSlot(ActiveItemDefinition active, int price)
+    {
+        Type = ShopItemType.Active;
+        Active = active;
         Price = price;
     }
 
@@ -41,6 +49,7 @@ public class ShopSlot
             ? Block.targetWeapon.weaponName
             : Block.targetWeapon.displayText,
         ShopItemType.Passive => Passive.itemName,
+        ShopItemType.Active => Active.itemName,
         ShopItemType.MemoryExpansion => $"MEM {Value}x{Value}",
         _ => "???"
     };
@@ -55,6 +64,7 @@ public class ShopSlot
 
             ShopItemType.Passive =>
                 Passive.icon,
+            ShopItemType.Active => Active.icon,
 
             _ => null
         };

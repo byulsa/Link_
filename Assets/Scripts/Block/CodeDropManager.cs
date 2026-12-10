@@ -11,13 +11,15 @@ public class CodeDropManager : MonoBehaviour
     [SerializeField]
     private WaveRewardManager rewardManager;
 
+    [SerializeField, Range(0f, 1f)] private float dropChanceMultiplier = 0.7f;
+
     public void TryDrop(CodeDropTable table)
     {
         if (table == null)
             return;
 
         // 전체 드랍 확률
-        if (Random.Range(0f, 100f) >= table.dropChance)
+        if (Random.Range(0f, 100f) >= table.dropChance * dropChanceMultiplier)
             return;
 
         // 어떤 블록인지 선택
@@ -35,7 +37,13 @@ public class CodeDropManager : MonoBehaviour
         {
             int max = Mathf.Min(30, definition.maxValue);
             int min = Mathf.Min(definition.minValue, max);
-            value = Mathf.Min(Random.Range(min, max + 1), Random.Range(min, max + 1));
+            int tier = rewardManager != null ? rewardManager.StackTier : 0;
+            value = Random.Range(min, max + 1);
+            if (tier == 0)
+                value = Mathf.Min(value, Random.Range(min, max + 1));
+            else
+                for (int roll = 1; roll < tier; roll++)
+                    value = Mathf.Max(value, Random.Range(min, max + 1));
         }
 
         // WaveRewardManager가 연결되어 있으면 즉시 CodeGrid에 넣지 않고

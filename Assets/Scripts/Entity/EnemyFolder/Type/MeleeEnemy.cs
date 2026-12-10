@@ -2,29 +2,12 @@ using UnityEngine;
 
 public class MeleeEnemy : Enemy
 {
-    [Header("Melee Data")]
-    [SerializeField]
-    private MeleeEnemyData meleeData;
+    private CombatDefinition meleeData => Data;
     [SerializeField] protected Animator animator;
     private bool isAttacking;
+    private bool attackReleased;
     protected bool IsAttacking => isAttacking;
     private float attackTimer;
-
-    protected override void Awake()
-    {
-        base.Awake();
-
-        if (meleeData != null)
-        {
-            InitializeFromData(meleeData);
-        }
-    }
-
-    public override void InitializeFromData(EnemyData data)
-    {
-        base.InitializeFromData(data);
-        meleeData = data as MeleeEnemyData;
-    }
 
     protected override void OnEnable()
     {
@@ -74,6 +57,7 @@ public class MeleeEnemy : Enemy
             return;
 
         isAttacking = true;
+        attackReleased = false;
         attackTimer = meleeData.attackCooldown;
         StopMovement();
         animator.SetTrigger("Attack");
@@ -84,6 +68,7 @@ public class MeleeEnemy : Enemy
         if (IsDead || !isAttacking || PlayerTransform == null)
             return;
 
+        attackReleased = true;
         GameplaySfx.Play(GameplaySound.MeleeAttack);
 
         if (PlayerDistance() > meleeData.attackRange)
@@ -102,6 +87,17 @@ public class MeleeEnemy : Enemy
         isAttacking = false;
         animator.ResetTrigger("Attack");
     }
+
+    protected override void InterruptAttackWindup()
+    {
+        if (!isAttacking || attackReleased)
+            return;
+
+        CancelMeleeAttack();
+        attackTimer = meleeData.attackCooldown;
+        ResetAttackAnimation(animator);
+    }
+
     public void AnimationEvent_AttackEnd()
     {
         if (IsDead) return;

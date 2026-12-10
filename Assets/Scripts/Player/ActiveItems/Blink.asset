@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06c9c1f6f2975adc991079fdfad7d365, type: 3}
+  m_Name: Blink
+  m_EditorClassIdentifier: Assembly-CSharp::ActiveItemDefinition
+  itemName: Blink
+  effect: 1
+  cooldown: 18
+  minimumCooldown: 6
+  damage: 0
+  staminaCost: 18
+  healing: 0
+  range: 5.5
+  knockback: 0
+  icon: {fileID: -469294609568595857, guid: 157cb52ad5f587846a8c60150a3e8e58, type: 3}
+  description: 마우스 커서 방향으로 짧은 거리를 순간이동합니다.
+  useEffectPrefab: {fileID: 746780634875311028, guid: 32d58d783cb04aa193a4898d0313c8f7, type: 3}
+  arrivalEffectPrefab: {fileID: 746780634875311028, guid: 32d58d783cb04aa193a4898d0313c8f7, type: 3}
+  blinkLineMaterial: {fileID: 2100000, guid: 11f8748869af43509d8f4b5abbfebbe5, type: 2}
+  acquisitionEffectPrefab: {fileID: 746780634875311028, guid: 32d58d783cb04aa193a4898d0313c8f7, type: 3}
+  sound: {fileID: 8300000, guid: 4443a4bffeeed02428883fd2bde4a853, type: 3}

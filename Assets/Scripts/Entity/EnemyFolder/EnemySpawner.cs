@@ -10,6 +10,7 @@ public class EnemySpawner : MonoBehaviour
     [SerializeField] private AudioSource backgroundMusic;
     [SerializeField] private BossHealthBar bossHealthBar;
     [SerializeField] private Animator bossWarning;
+    [SerializeField, Min(1f)] private float whiteBossSpawnIntervalMultiplier = 4f;
 
     [Header("Off-screen Spawn")]
     [SerializeField] private Camera spawnCamera;
@@ -270,17 +271,11 @@ public class EnemySpawner : MonoBehaviour
     {
         WaveTimeLineData timeline = GetCurrentTimeline();
 
-        if (timeline == null)
-        {
-            spawnInterval = 2f;
-            return;
-        }
-
-        spawnInterval = Random.Range(
-            timeline.spawnInterval * 0.5f,
-            timeline.spawnInterval * 2f
-        );
-
+        spawnInterval = timeline == null
+            ? 2f
+            : Random.Range(timeline.spawnInterval * 0.5f, timeline.spawnInterval * 2f);
+        if (activeBoss is WhiteNoiseBossEnemy && activeBoss.CurrentHealth > 0f)
+            spawnInterval *= Mathf.Max(1f, whiteBossSpawnIntervalMultiplier);
         spawnInterval = Mathf.Clamp(spawnInterval, 0.5f, 10f);
     }
 
@@ -294,7 +289,7 @@ public class EnemySpawner : MonoBehaviour
         if (timeline.enemyData == null || timeline.enemyData.Count == 0)
             return;
 
-        EnemyData enemyData = timeline.enemyData[
+        CombatDefinition enemyData = timeline.enemyData[
             Random.Range(0, timeline.enemyData.Count)
         ];
 
@@ -314,7 +309,7 @@ public class EnemySpawner : MonoBehaviour
         enemyObj.SetActive(true);
     }
 
-    private GameObject GetObjectFromPool(EnemyData enemyData, Vector3 spawnPosition)
+    private GameObject GetObjectFromPool(CombatDefinition enemyData, Vector3 spawnPosition)
     {
         poolList.RemoveAll(entry => entry.Instance == null);
         int wavePoolLimit = currentWave.enemyPoolLimitOverride > 0

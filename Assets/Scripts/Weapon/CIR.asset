@@ -14,10 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   weaponName: CIR
   displayText: CIRDrone
-  description: "\uAC00\uC7A5 \uAE30\uBCF8\uC801\uC778 \uB4DC\uB860\uC785\uB2C8\uB2E4.
-    \uC2E4\uD5D8\uCCB4 \uC8FC\uC704\uB97C \uB3CC\uBA70 \uD638\uC704\uD569\uB2C8\uB2E4"
-  damage: 30
-  distance: 5
+  description: "플레이어 곁을 따라다니며 권총으로 피해를 입힌 적에게 추가 사격합니다."
+  icon: {fileID: 751451447170813573, guid: 2d3e0a5e04f894245b9bcb1394c83f07, type: 3}
+  prefab: {fileID: 2733827392254455992, guid: b228ad15c48ebfc458ed23cfba51b848, type: 3}
+  damage: 6
+  distance: 1.3
   rotationSpeed: 400
   size: 2
   rotationCycleMultiplier: 1
@@ -25,11 +26,9 @@ MonoBehaviour:
   rotationAccelerationEase: 11
   rotationDecelerationDuration: 0
   rotationDecelerationEase: 12
-  specialEffect: 0
+  specialEffect: 5
   shockwaveRadius: 2
   shockwaveDamageMultiplier: 0.5
   continuousCutInterval: 0.25
   bleedMaxHealthFraction: 0.01
   bleedDurationSeconds: 3
-  icon: {fileID: 751451447170813573, guid: 2d3e0a5e04f894245b9bcb1394c83f07, type: 3}
-  prefab: {fileID: 2733827392254455992, guid: b228ad15c48ebfc458ed23cfba51b848, type: 3}

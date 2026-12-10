@@ -4,7 +4,7 @@ using UnityEngine;
 public class WeaponManager : MonoBehaviour
 {
     [SerializeField]
-    private Transform ownerTransform; // 플레이어
+    private Player owner;
 
     [SerializeField]
     private Transform weaponParent; // 무기들 담을 부모 (비우면 ownerTransform 사용)
@@ -12,8 +12,6 @@ public class WeaponManager : MonoBehaviour
     [SerializeField]
     private CodeEditor codeEditor; // 씬의 단일 CodeEditor
 
-    [SerializeField]
-    private WeaponDefinition startingWeapon;
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     [SerializeField] private WeaponDefinition[] debugDrones;
@@ -36,14 +34,27 @@ public class WeaponManager : MonoBehaviour
     private readonly List<WeaponBase> activeWeapons = new();
     public IReadOnlyList<WeaponBase> ActiveWeapons => activeWeapons;
 
-    private void Awake()
+    internal void ActivateAssist(Enemy target)
     {
-        if (startingWeapon != null)
-            AddWeapon(startingWeapon);
+        foreach (WeaponBase drone in activeWeapons)
+            if (drone && target && target.CurrentHealth > 0f) drone.PulseAssist(target);
     }
 
     public WeaponBase AddWeapon(WeaponDefinition definition)
     {
+        if (owner == null && weaponParent != null)
+            owner = weaponParent.GetComponentInParent<Player>();
+
+        if (owner == null)
+            owner = GetComponentInParent<Player>();
+
+        if (owner == null)
+        {
+            Debug.LogError("[WeaponManager] No player is assigned as the weapon owner.", this);
+            return null;
+        }
+
+        Transform ownerTransform = owner.transform;
         if (definition == null || definition.prefab == null)
         {
             Debug.LogWarning("[WeaponManager] 무기 정의 또는 프리팹이 없습니다.");
@@ -73,6 +84,37 @@ public class WeaponManager : MonoBehaviour
             weaponBase.HandleCodeRefreshed(codeEditor.Chains);
 
         activeWeapons.Add(weaponBase);
+        if (weaponBase.IsFollowUp)
+            weaponBase.SetEscortIndex(activeWeapons.FindAll(w => w && w.IsFollowUp).Count - 1);
+        else
+            RedistributeOrbit(definition);
         return weaponBase;
+    }
+
+    private void RedistributeOrbit(WeaponDefinition definition)
+    {
+        int count = 0;
+        foreach (WeaponBase weapon in activeWeapons)
+        {
+            if (weapon != null && weapon.Definition == definition)
+                count++;
+        }
+        if (count < 2)
+            return;
+
+        float spacing = 360f / count;
+        WeaponBase leader = null;
+        int index = 0;
+        foreach (WeaponBase weapon in activeWeapons)
+        {
+            if (weapon == null || weapon.Definition != definition)
+                continue;
+
+            if (index == 0)
+                leader = weapon;
+            else
+                weapon.FollowOrbit(leader, spacing * index);
+            index++;
+        }
     }
 }

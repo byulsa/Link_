@@ -9,9 +9,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0ab53d25b3ad8e346a1671c6f5263cc0, type: 3}
+  m_Script: {fileID: 11500000, guid: 6567730986cc42a3a2b3399541944137, type: 3}
   m_Name: Spider_bot
-  m_EditorClassIdentifier: Assembly-CSharp::SuicideEnemyData
+  m_EditorClassIdentifier: Assembly-CSharp::CombatDefinition
+  kind: 2
   enemyName: Spider_bot
   maxHealth: 18
   baseDamage: 5
@@ -20,7 +21,7 @@ MonoBehaviour:
   knockbackDuration: 0.1
   attackRecoveryTime: 0.5
   enemyPrefab: {fileID: 4238303603443355389, guid: dab878c01828d3e4399f2e86944b079e, type: 3}
-  PointDropNum: 5
+  PointDropNum: 3
   condition: 2
   triggerRange: 1.5
   deathChaseSpeedMultiplier: 1.35

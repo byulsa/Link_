@@ -3,7 +3,7 @@ using UnityEngine;
 
 public class SuicideEnemy : Enemy
 {
-    [SerializeField] private SuicideEnemyData suicideData;
+    private CombatDefinition suicideData => Data;
     [SerializeField] private Animator animator;
     [SerializeField] private SpriteRenderer visual;
     [SerializeField] private ParticleSystem explosionEffect;
@@ -15,6 +15,7 @@ public class SuicideEnemy : Enemy
     private bool charging, exploded;
     private bool chasingAfterDeath;
     private float readyTime;
+    private float nextChargeTime;
     private Coroutine routine;
     private Rigidbody2D body;
     private RigidbodyConstraints2D originalConstraints;
@@ -24,13 +25,11 @@ public class SuicideEnemy : Enemy
         base.Awake();
         body = GetComponent<Rigidbody2D>();
         if (body != null) originalConstraints = body.constraints;
-        if (suicideData != null) InitializeFromData(suicideData);
     }
 
-    public override void InitializeFromData(EnemyData data)
+    public override void InitializeFromData(CombatDefinition data)
     {
         base.InitializeFromData(data);
-        suicideData = data as SuicideEnemyData;
         conditionOverride = null;
     }
 
@@ -39,6 +38,7 @@ public class SuicideEnemy : Enemy
         base.OnEnable();
         charging = exploded = false;
         chasingAfterDeath = false;
+        nextChargeTime = 0f;
         if (body != null) body.constraints = originalConstraints;
         if (visual != null) visual.enabled = true;
         if (explosionEffect != null) explosionEffect.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -54,7 +54,8 @@ public class SuicideEnemy : Enemy
                 ChaseBeforeExplosion();
             return;
         }
-        if (Condition != SelfDestructCondition.OnDeath && IsPlayerBodyInRange(suicideData.triggerRange))
+        if (!IsKnockedBack && Time.time >= nextChargeTime &&
+            Condition != SelfDestructCondition.OnDeath && IsPlayerBodyInRange(suicideData.triggerRange))
         { BeginSelfDestruct(); return; }
         base.Update();
     }
@@ -68,6 +69,21 @@ public class SuicideEnemy : Enemy
     protected override void ApplyIncomingDamage(float damage, Vector2 direction, bool roundDamage)
     {
         if (!IsDead && !charging) base.ApplyIncomingDamage(damage, direction, roundDamage);
+    }
+
+    protected override void InterruptAttackWindup()
+    {
+        if (!charging || chasingAfterDeath || exploded)
+            return;
+
+        if (routine != null)
+            StopCoroutine(routine);
+        routine = null;
+        charging = false;
+        nextChargeTime = Time.time + Mathf.Max(0.35f, suicideData.attackCooldown);
+        if (body != null) body.constraints = originalConstraints;
+        if (visual != null) visual.color = Color.white;
+        ResetAttackAnimation(animator);
     }
 
     protected override void Die(DeathType deathType = DeathType.Normal)

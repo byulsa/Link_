@@ -243,7 +243,6 @@ MonoBehaviour:
   knockbackDuration: 0.1
   pointReward: 5
   codeDropTable: {fileID: 11400000, guid: 0916e019a2ae1154c9c85932b0a96a4b, type: 2}
-  rangedData: {fileID: 11400000, guid: 19435c694971452c8b256abd54fa43ee, type: 2}
   animator: {fileID: 2939586489388110460}
   laserFirePoint: {fileID: 0}
 --- !u!1 &7631285872232189913

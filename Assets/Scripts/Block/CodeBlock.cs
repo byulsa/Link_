@@ -8,7 +8,6 @@ public class CodeBlock
         IPointerDownHandler,
         IPointerEnterHandler,
         IPointerExitHandler,
-        IPointerMoveHandler,
         IBeginDragHandler,
         IDragHandler,
         IEndDragHandler
@@ -32,7 +31,12 @@ public class CodeBlock
     public bool IsDragging => isDragging;
     public CodeBlock PairedBracket { get; private set; }
     private Image background;
-    private Color backgroundColor;
+    private Sprite idleSprite;
+    private Animator blockAnimator;
+    private bool validChainMember;
+    private bool isSelected;
+    private bool hasError;
+    private Color errorOutlineColor;
     private Vector3 dragWorldOffset;
     private Vector2Int dragOriginalPosition;
     private BlockType? runtimeBlockType;
@@ -60,9 +64,7 @@ public class CodeBlock
     private void Awake()
     {
         rectTransform = GetComponent<RectTransform>();
-        background = GetComponent<Image>();
-        if (background != null)
-            backgroundColor = background.color;
+        CacheVisuals();
 
         canvas = GetComponentInParent<Canvas>();
         if (outline == null)
@@ -70,7 +72,56 @@ public class CodeBlock
             outline = GetComponent<Outline>();
         }
 
+        ApplyChainAnimation();
+        if (outline != null)
+            errorOutlineColor = outline.effectColor;
         ClearError();
+    }
+
+    private void CacheVisuals()
+    {
+        if (background == null && TryGetComponent(out background))
+            idleSprite = background.sprite;
+        if (blockAnimator == null)
+            TryGetComponent(out blockAnimator);
+    }
+
+    private void ApplyCategoryColor()
+    {
+        CacheVisuals();
+        Color color = BlockCategoryColor.GetColor(definition.category);
+        if (text != null)
+        {
+            text.text = GetDisplayText();
+            text.color = color;
+        }
+
+        if (background != null)
+            background.color = color;
+    }
+
+    internal void SetChainMember(bool value)
+    {
+        validChainMember = value;
+        ApplyChainAnimation();
+    }
+
+    private void ApplyChainAnimation()
+    {
+        if (blockAnimator == null)
+            return;
+
+        bool play = validChainMember && !isPreview && !isDragging;
+        if (blockAnimator.enabled != play)
+            blockAnimator.enabled = play;
+        if (!play && background != null)
+            background.sprite = idleSprite;
+    }
+
+    private void SetDragging(bool value)
+    {
+        isDragging = value;
+        ApplyChainAnimation();
     }
 
     public void Initialize(
@@ -82,16 +133,12 @@ public class CodeBlock
     {
         this.definition = definition;
         this.grid = grid;
+        isPreview = false;
         this.value = value;
         this.runtimeBlockType = runtimeBlockType;
 
-        if (text != null)
-        {
-            text.text = GetDisplayText();
-
-            // [추가] Code의 구조/동작/역할(BlockCategory)에 따라 글자 색을 다르게 표시한다.
-            text.color = BlockCategoryColor.GetColor(definition.category);
-        }
+        ApplyCategoryColor();
+        SetChainMember(false);
 
         UpdateSize();
 
@@ -115,11 +162,8 @@ public class CodeBlock
         this.grid = null;
         runtimeBlockType = null;
 
-        if (text != null)
-        {
-            text.text = GetDisplayText();
-            text.color = BlockCategoryColor.GetColor(definition.category);
-        }
+        ApplyCategoryColor();
+        SetChainMember(false);
 
         float width = GridWidth * cellSize;
         float height = cellSize;
@@ -132,19 +176,22 @@ public class CodeBlock
         ClearError();
     }
 
-    public string GetDisplayText()
+    public string GetDisplayText() => GetDisplayText(definition, value, runtimeBlockType);
+
+    internal static string GetDisplayText(BlockDefinition definition, int value, BlockType? runtimeType = null)
     {
         if (definition == null)
             return string.Empty;
 
-        if (CodeType == BlockType.PARENTHESIS_BUNDLE)
+        BlockType type = runtimeType ?? definition.blockType;
+        if (type == BlockType.PARENTHESIS_BUNDLE)
         {
             return "()";
         }
 
-        if (CodeType == BlockType.PARENTHESIS_OPEN)
+        if (type == BlockType.PARENTHESIS_OPEN)
             return "(";
-        if (CodeType == BlockType.PARENTHESIS_CLOSE)
+        if (type == BlockType.PARENTHESIS_CLOSE)
             return ")";
 
         if (!definition.hasValue)
@@ -195,18 +242,19 @@ public class CodeBlock
 
     public void SetError(bool value)
     {
-        if (outline == null)
-            return;
-
-        outline.enabled = value;
+        hasError = value;
+        ApplyOutline();
     }
 
-    public void ClearError()
+    public void ClearError() => SetError(false);
+
+    private void ApplyOutline()
     {
         if (outline == null)
             return;
 
-        outline.enabled = false;
+        outline.effectColor = hasError ? errorOutlineColor : Color.white;
+        outline.enabled = hasError || isSelected;
     }
 
     public void OnPointerDown(PointerEventData eventData)
@@ -217,8 +265,8 @@ public class CodeBlock
 
     public void SetSelected(bool selected)
     {
-        if (background != null)
-            background.color = selected ? new Color(0.14f, 0.34f, 0.43f, backgroundColor.a) : backgroundColor;
+        isSelected = selected;
+        ApplyOutline();
     }
 
     public void PairWith(CodeBlock bracket)
@@ -230,13 +278,9 @@ public class CodeBlock
     public void OnPointerEnter(PointerEventData eventData)
     {
         if (definition != null)
-            CodeBlockTooltip.Show(this, eventData.position);
+            CodeBlockTooltip.Show(this, CodeBlockTooltip.GetHoverBounds(transform, eventData));
     }
 
-    public void OnPointerMove(PointerEventData eventData)
-    {
-        CodeBlockTooltip.Move(eventData.position);
-    }
 
     public void OnPointerExit(PointerEventData eventData)
     {
@@ -254,11 +298,11 @@ public class CodeBlock
             || !grid.CanEditBlock(this)
         )
         {
-            isDragging = false;
+            SetDragging(false);
             return;
         }
 
-        isDragging = true;
+        SetDragging(true);
         dragOriginalPosition = GridPosition;
         Debug.Log($"드래그 시작: {definition.displayText}");
 
@@ -284,7 +328,7 @@ public class CodeBlock
 
         if (!grid.CanEdit)
         {
-            isDragging = false;
+            SetDragging(false);
             SetGridPosition(dragOriginalPosition);
             return;
         }
@@ -299,7 +343,7 @@ public class CodeBlock
         if (!isDragging)
             return;
 
-        isDragging = false;
+        SetDragging(false);
         SetGridPosition(dragOriginalPosition);
     }
 
@@ -308,7 +352,7 @@ public class CodeBlock
         if (!isDragging)
             return;
 
-        isDragging = false;
+        SetDragging(false);
         if (!grid.CanEdit)
         {
             SetGridPosition(dragOriginalPosition);

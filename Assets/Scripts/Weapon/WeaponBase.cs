@@ -24,21 +24,26 @@ public class WeaponBase : MonoBehaviour
     private float decelerationDistanceMultiplier;
 
     private float damage;
+    private int upgradeDamageBonus;
     private float distance;
     private float rotationSpeed;
     private float size;
 
     private float currentAngle;
+    private WeaponBase orbitLeader;
+    private float orbitAngleOffset;
     private BlockType? orbitModifier;
 
     public WeaponDefinition Definition => definition;
     public float Damage => ClampDamage(
-        damage
+        damage + upgradeDamageBonus
         + (PassiveEffectManager.Instance != null
             ? PassiveEffectManager.Instance.GetWeaponDamageBonus(definition)
             : 0f));
 
     public static float ClampDamage(float value) => value >= 1f ? CombatStat.Round(value) : 1f;
+    internal void UpgradeDamage() => upgradeDamageBonus++;
+    internal float GetCodeHitDamage(float codeDamage) => ClampDamage(codeDamage + upgradeDamageBonus);
     public float Distance => distance;
     public float RotationSpeed => rotationSpeed;
     public float Size => size;
@@ -46,6 +51,34 @@ public class WeaponBase : MonoBehaviour
         definition != null && definition.specialEffect == WeaponSpecialEffect.ContinuousCut;
     public float ContinuousCutInterval =>
         definition != null ? Mathf.Max(0.01f, definition.continuousCutInterval) : 0.25f;
+
+    private Collider2D assistCollider;
+    private float assistEnds;
+    internal bool IsFollowUp => definition && definition.specialEffect == WeaponSpecialEffect.FollowUpShot;
+    private int escortIndex;
+    private LineRenderer shotLine;
+    private float hideShotAt;
+    internal void SetEscortIndex(int index) => escortIndex = index;
+
+    internal void PulseAssist(Enemy target)
+    {
+        if (IsFollowUp)
+        {
+            if (!target.isActiveAndEnabled || target.CurrentHealth <= 0f) return;
+            shotLine.SetPosition(0, transform.position);
+            shotLine.SetPosition(1, target.transform.position);
+            shotLine.enabled = true;
+            hideShotAt = Time.time + 0.09f;
+            var controller = GetComponent<CodeController>();
+            var entity = target.GetComponent<Entity>();
+            if (!controller || !entity || !controller.ExecuteWeapon(entity))
+                target.TakeDamage(Damage);
+            return;
+        }
+        if (!assistCollider) return;
+        assistEnds = Time.time + 0.45f;
+        assistCollider.enabled = true;
+    }
 
     private void Awake()
     {
@@ -96,8 +129,27 @@ public class WeaponBase : MonoBehaviour
     {
         definition = newDefinition;
         ownerTransform = owner;
+        if (IsFollowUp || (owner && owner.TryGetComponent<PlayerPistol>(out _)))
+        {
+            assistCollider = GetComponent<Collider2D>();
+            if (assistCollider) assistCollider.enabled = false;
+        }
+        if (IsFollowUp)
+        {
+            shotLine = gameObject.AddComponent<LineRenderer>();
+            var sprite = GetComponent<SpriteRenderer>();
+            shotLine.sharedMaterial = GetComponent<TrailRenderer>().sharedMaterial;
+            shotLine.positionCount = 2;
+            shotLine.widthMultiplier = 0.075f;
+            shotLine.sortingOrder = sprite.sortingOrder + 1;
+            shotLine.startColor = Color.cyan;
+            shotLine.endColor = Color.white;
+            shotLine.enabled = false;
+        }
         currentAngle = startAngle;
         ResetStats();
+        if (ownerTransform != null)
+            UpdateOrbitPosition();
     }
 
     public void ResetStats()
@@ -144,9 +196,25 @@ public class WeaponBase : MonoBehaviour
         }
     }
 
+    internal void FollowOrbit(WeaponBase leader, float angleOffset)
+    {
+        orbitLeader = leader;
+        orbitAngleOffset = angleOffset;
+        currentAngle = Mathf.Repeat(leader.currentAngle + angleOffset, 360f);
+        if (ownerTransform != null)
+            UpdateOrbitPosition();
+    }
+
     private void Update()
     {
-        if (ownerTransform == null)
+        if (IsFollowUp)
+        {
+            if (shotLine && Time.time >= hideShotAt) shotLine.enabled = false;
+            return;
+        }
+        if (assistCollider && assistCollider.enabled && (Time.time >= assistEnds || !WaveManager.IsBattleActive))
+            assistCollider.enabled = false;
+        if (ownerTransform == null || orbitLeader != null)
             return;
 
         float deltaAngle = currentRotationSpeed * Time.deltaTime;
@@ -162,7 +230,27 @@ public class WeaponBase : MonoBehaviour
         {
             DecelerateForResonance();
         }
+    }
 
+    private void LateUpdate()
+    {
+        if (ownerTransform == null)
+            return;
+
+        if (orbitLeader != null)
+            currentAngle = Mathf.Repeat(orbitLeader.currentAngle + orbitAngleOffset, 360f);
+
+        UpdateOrbitPosition();
+    }
+
+    private void UpdateOrbitPosition()
+    {
+        if (IsFollowUp)
+        {
+            float side = escortIndex % 2 == 0 ? 1f : -1f;
+            transform.position = ownerTransform.position + new Vector3(side * Mathf.Max(0.5f, distance), 0.5f + escortIndex / 2 * 0.6f);
+            return;
+        }
         float radian = currentAngle * Mathf.Deg2Rad;
         Vector2 orbit = orbitModifier switch
         {

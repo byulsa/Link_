@@ -3,11 +3,6 @@ using UnityEngine;
 public sealed class OrbitDroneEnemy : Enemy
 {
     [SerializeField] private SpriteRenderer blade;
-    [SerializeField, Min(0.1f)] private float orbitRadius = 2.3f;
-    [SerializeField, Min(1f)] private float orbitDegreesPerSecond = 130f;
-    [SerializeField, Min(0.1f)] private float bladeHitRadius = 0.42f;
-    [SerializeField, Min(0.1f)] private float hitCooldown = 0.65f;
-    [SerializeField, Min(0f)] private float approachTolerance = 0.25f;
 
     private Collider2D playerCollider;
     private float angle;
@@ -36,9 +31,9 @@ public sealed class OrbitDroneEnemy : Enemy
             return;
 
         float distance = Vector2.Distance(transform.position, PlayerTransform.position);
-        if (distance > orbitRadius + approachTolerance)
+        if (distance > Data.orbitRadius + Data.approachTolerance)
             MoveToPlayer();
-        else if (distance < orbitRadius - approachTolerance)
+        else if (distance < Data.orbitRadius - Data.approachTolerance)
             MoveAwayFromPlayer();
         else
             StopMovement();
@@ -49,7 +44,7 @@ public sealed class OrbitDroneEnemy : Enemy
         if (IsDead || blade == null || PlayerTransform == null)
             return;
 
-        angle = Mathf.Repeat(angle + orbitDegreesPerSecond * Time.fixedDeltaTime, 360f);
+        angle = Mathf.Repeat(angle + Data.orbitDegreesPerSecond * Time.fixedDeltaTime, 360f);
         PositionBlade();
 
         if (Time.time < nextHitTime)
@@ -60,17 +55,17 @@ public sealed class OrbitDroneEnemy : Enemy
             ? playerCollider.ClosestPoint(bladePosition)
             : (Vector2)PlayerTransform.position;
 
-        if ((hitPoint - bladePosition).sqrMagnitude > bladeHitRadius * bladeHitRadius)
+        if ((hitPoint - bladePosition).sqrMagnitude > Data.bladeHitRadius * Data.bladeHitRadius)
             return;
 
-        nextHitTime = Time.time + hitCooldown;
+        nextHitTime = Time.time + Data.hitCooldown;
         PlayerTarget.TakeDamage(BaseDamage);
     }
 
     private void PositionBlade()
     {
         float radians = angle * Mathf.Deg2Rad;
-        Vector3 offset = new Vector3(Mathf.Cos(radians), Mathf.Sin(radians)) * orbitRadius;
+        Vector3 offset = new Vector3(Mathf.Cos(radians), Mathf.Sin(radians)) * Data.orbitRadius;
         blade.transform.SetPositionAndRotation(transform.position + offset,
             Quaternion.Euler(0f, 0f, angle));
     }

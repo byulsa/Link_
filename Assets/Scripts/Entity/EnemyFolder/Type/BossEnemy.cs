@@ -10,18 +10,9 @@ public sealed class BossEnemy : MeleeEnemy
     [Header("Attack Effect Prefabs")]
     [SerializeField] private BossAttackEffect laserEffectPrefab;
     [SerializeField] private BossAttackEffect slashEffectPrefab;
-    [SerializeField, Min(0f)] private float timeBetweenPatterns = 5f;
-    [SerializeField, Min(0f)] private float laserDamage = 24f;
-    [SerializeField, Min(0f)] private float slashDamage = 38f;
-    [Header("Bonus Damage (% of Player Max HP)")]
-    [SerializeField, Range(2f, 5f)] private float meleeHealthDamagePercent = 2f;
-    [SerializeField, Range(2f, 5f)] private float laserHealthDamagePercent = 3f;
-    [SerializeField, Range(2f, 5f)] private float slashHealthDamagePercent = 5f;
-    [SerializeField, Range(0.5f, 0.75f)] private float patternDamageReduction = 0.65f;
-    [SerializeField, Range(0f, 1f)] private float lifeSteal = 0.1f;
 
-    [Header("Phase Transition Lasers")]
-    [SerializeField, Range(1, 16)] private int phaseLaserCount = 6;
+    private BossDefinition BossData => Data as BossDefinition;
+    private BossPatternDefinition Pattern => BossData.pattern;
 
     private const float LaserWidth = 0.55f;
     private const float LaserFireTime = 0.6f;
@@ -68,10 +59,6 @@ public sealed class BossEnemy : MeleeEnemy
     private PlayerHitFeedback phaseFeedback;
     [Header("Death Effects")]
     [SerializeField] private ParticleSystem deathExplosion;
-    [SerializeField, Range(0.05f, 1f)] private float deathSlowScale = 0.25f;
-    [SerializeField, Min(0.05f)] private float deathAnticipation = 0.4f;
-    [SerializeField, Min(0.05f)] private float deathFlashDuration = 0.2f;
-    [SerializeField, Min(0.1f)] private float deathExplosionTimeout = 3f;
     private Image deathFlash;
     private GameObject deathFlashOverlay;
     private ParticleSystem activeDeathExplosion;
@@ -82,6 +69,7 @@ public sealed class BossEnemy : MeleeEnemy
     private bool transitioningPhase;
 
     protected override bool UsesWaveStatMultiplier => false;
+    protected override bool AllowsMeleeKnockback => pattern == null && !transitioningPhase;
     private float LaserSpeed => isPhaseTwo ? 1.5f : 1f;
     private float PatternSpeed => isPhaseTwo ? 1.5f : 1f;
     private float CurrentPatternSpeed => transitioningPhase ? 1f : firingLasers ? LaserSpeed : PatternSpeed;
@@ -96,7 +84,7 @@ public sealed class BossEnemy : MeleeEnemy
     protected override void OnEnable()
     {
         base.OnEnable();
-        patternTimer = timeBetweenPatterns;
+        patternTimer = Pattern.timeBetweenPatterns;
         isPhaseTwo = false;
     }
 
@@ -126,7 +114,7 @@ public sealed class BossEnemy : MeleeEnemy
     {
         if (!hidden)
         {
-            base.ApplyIncomingDamage(pattern != null ? damage * (1f - patternDamageReduction) : damage, Vector2.zero, roundDamage);
+            base.ApplyIncomingDamage(pattern != null ? damage * (1f - Pattern.patternDamageReduction) : damage, Vector2.zero, roundDamage);
             if (!IsDead && !isPhaseTwo && CurrentHealth <= MaxHealth * 0.5f)
                 BeginPhaseTwo();
         }
@@ -134,13 +122,13 @@ public sealed class BossEnemy : MeleeEnemy
 
     protected override void HitPlayer(Player player, float damage)
     {
-        DamagePlayerAndHeal(player, damage, meleeHealthDamagePercent);
+        DamagePlayerAndHeal(player, damage, Pattern.meleeHealthDamagePercent);
     }
 
     private float DamagePlayerAndHeal(Player player, float damage, float healthDamagePercent)
     {
         float appliedDamage = player.ApplyDamage(damage + player.MaxHealth * (healthDamagePercent / 100f));
-        RestoreHealth(appliedDamage * lifeSteal);
+        RestoreHealth(appliedDamage * Pattern.lifeSteal);
         return appliedDamage;
     }
 
@@ -258,7 +246,7 @@ public sealed class BossEnemy : MeleeEnemy
             AimLine(phaseLaserCenters[i], direction);
             ShowBeam(phaseBeams[i], PhaseLaserWidth, PhaseLaserColor, LaserFadeTime);
             if (!damagedPlayer)
-                damagedPlayer = DamageAlongLine(PhaseLaserWidth, laserDamage, laserHealthDamagePercent, false, 30f);
+                damagedPlayer = DamageAlongLine(PhaseLaserWidth, Pattern.laserDamage, Pattern.laserHealthDamagePercent, false, 30f);
         }
     }
 
@@ -316,7 +304,7 @@ public sealed class BossEnemy : MeleeEnemy
     {
         GameplaySfx.Play(GameplaySound.BossLaser);
         ShowBeam(beam, width, LaserColor, LaserFadeTime);
-        DamageAlongLine(width, laserDamage, laserHealthDamagePercent, false, 24f);
+        DamageAlongLine(width, Pattern.laserDamage, Pattern.laserHealthDamagePercent, false, 24f);
     }
 
     public void AnimationEvent_BossSlash()
@@ -326,7 +314,7 @@ public sealed class BossEnemy : MeleeEnemy
 
         GameplaySfx.Play(GameplaySound.BossSlash);
         ShowBeam(slashBeam, SlashWidth, new Color(1f, 0.76f, 0.3f, 0.9f), SlashFadeTime);
-        DamageAlongLine(SlashWidth, slashDamage, slashHealthDamagePercent, true, 52f);
+        DamageAlongLine(SlashWidth, Pattern.slashDamage, Pattern.slashHealthDamagePercent, true, 52f);
     }
 
     private void PlayCameraImpact(float strength)
@@ -385,7 +373,7 @@ public sealed class BossEnemy : MeleeEnemy
 
     private void CreateAttackLine()
     {
-        int count = Mathf.Clamp(phaseLaserCount, 1, 16);
+        int count = Mathf.Clamp(Pattern.phaseLaserCount, 1, 16);
         phaseBeams = new BeamEffect[count];
         phaseLaserCenters = new Vector3[count];
         for (int i = 0; i < phaseBeams.Length; i++)
@@ -525,7 +513,7 @@ public sealed class BossEnemy : MeleeEnemy
         animator.speed = 1f;
         if (animator.isActiveAndEnabled)
             animator.Play(Idle, 0, 0f);
-        patternTimer = timeBetweenPatterns;
+        patternTimer = Pattern.timeBetweenPatterns;
         pattern = null;
     }
 
@@ -555,15 +543,15 @@ public sealed class BossEnemy : MeleeEnemy
         previousDeathTimeScale = Time.timeScale;
         if (previousDeathTimeScale > 0f)
         {
-            appliedDeathTimeScale = previousDeathTimeScale * deathSlowScale;
+            appliedDeathTimeScale = previousDeathTimeScale * BossData.deathSlowScale;
             Time.timeScale = appliedDeathTimeScale;
             slowingDeath = true;
         }
 
         animator.speed = 0f;
         deathFlash = CreateDeathFlash();
-        float flashTime = Mathf.Max(0.05f, deathFlashDuration);
-        float delay = Mathf.Max(flashTime, deathAnticipation);
+        float flashTime = Mathf.Max(0.05f, BossData.deathFlashDuration);
+        float delay = Mathf.Max(flashTime, BossData.deathAnticipation);
         for (float elapsed = 0f; elapsed < delay; elapsed += Time.unscaledDeltaTime)
         {
             deathFlash.color = new Color(1f, 1f, 1f, 0.92f * (1f - Mathf.Clamp01(elapsed / flashTime)));
@@ -589,7 +577,7 @@ public sealed class BossEnemy : MeleeEnemy
                 main.useUnscaledTime = true;
             }
             activeDeathExplosion.Play(true);
-            float endTime = Time.unscaledTime + deathExplosionTimeout;
+            float endTime = Time.unscaledTime + BossData.deathExplosionTimeout;
             while (activeDeathExplosion != null && activeDeathExplosion.IsAlive(true) && Time.unscaledTime < endTime)
                 yield return null;
         }

@@ -22,7 +22,7 @@ public abstract class Enemy : MonoBehaviour, IDamageable, IPointDrop
 
     [Header("Data Reference")]
     [SerializeField]
-    private EnemyData enemyData;
+    private CombatDefinition enemyData;
 
     [Header("Visual")]
     [SerializeField]
@@ -81,7 +81,9 @@ public abstract class Enemy : MonoBehaviour, IDamageable, IPointDrop
 
     public float MaxHealth => maxHealth;
     public float CurrentHealth => currentHealth;
-    public EnemyData Data => enemyData;
+    public float Hardness => enemyData ? Mathf.Max(0f, enemyData.hardness) : 1f;
+    private float Armor => enemyData ? enemyData.armor : 0f;
+    public CombatDefinition Data => enemyData;
     public float BaseDamage => baseDamage;
     public float MoveSpeed => moveSpeed;
     protected void RestoreHealth(float amount)
@@ -92,16 +94,17 @@ public abstract class Enemy : MonoBehaviour, IDamageable, IPointDrop
     public float StatMultiplier { get; private set; } = 1f;
 
     protected virtual bool UsesWaveStatMultiplier => true;
+    protected virtual bool UsesWaveDamageMultiplier => true;
 
     // Always rebuild from shared base data, including when an instance is pooled.
-    public void InitializeForSpawn(EnemyData data, float statMultiplier, int bonusPoints = 0)
+    public void InitializeForSpawn(CombatDefinition data, float statMultiplier, int bonusPoints = 0)
     {
         InitializeFromData(data);
         pointReward += Mathf.Max(0, bonusPoints);
         StatMultiplier = UsesWaveStatMultiplier ? Mathf.Max(1f, statMultiplier) : 1f;
         maxHealth = Mathf.Max(1f, CombatStat.Round(data.maxHealth * StatMultiplier));
         currentHealth = maxHealth;
-        baseDamage = CombatStat.Round(data.baseDamage * StatMultiplier);
+        baseDamage = CombatStat.Round(data.baseDamage * (UsesWaveDamageMultiplier ? StatMultiplier : 1f));
         float moveSpeedMultiplier = Mathf.Min(Mathf.Sqrt(StatMultiplier), MaxMoveSpeedMultiplier);
         moveSpeed = CombatStat.Round(data.moveSpeed * moveSpeedMultiplier);
         knockbackForce = data.knockbackForce / StatMultiplier;
@@ -173,7 +176,7 @@ public abstract class Enemy : MonoBehaviour, IDamageable, IPointDrop
         }
     }
 
-    public virtual void InitializeFromData(EnemyData data)
+    public virtual void InitializeFromData(CombatDefinition data)
     {
         enemyData = data;
         StatMultiplier = 1f;
@@ -206,14 +209,50 @@ public abstract class Enemy : MonoBehaviour, IDamageable, IPointDrop
             knockbackDir = (transform.position - PlayerTransform.position).normalized;
         }
 
+        TakeDamage(WithIncomingDamageBonus(damage), knockbackDir);
+    }
+
+    internal void TakePlayerMeleeHit(float damage, Vector2 direction, float force)
+    {
+        if (isDead || currentHealth <= 0f || !isActiveAndEnabled)
+            return;
+
+        InterruptAttackWindup();
+        float healthBeforeHit = currentHealth;
+        TakeDamage(WithIncomingDamageBonus(damage), Vector2.zero);
+        if (!isDead && currentHealth > 0f && currentHealth < healthBeforeHit && force > 0f && AllowsMeleeKnockback)
+            ApplyKnockback(direction, force / Mathf.Max(1f, StatMultiplier), 0.12f);
+    }
+
+    protected virtual void InterruptAttackWindup() { }
+    protected virtual bool AllowsMeleeKnockback => true;
+
+    private static float WithIncomingDamageBonus(float damage)
+    {
         float bonus = PassiveEffectManager.Instance != null
             ? PassiveEffectManager.Instance.GetBonus(PassiveEffectType.EnemyDamageBonus)
             : 0f;
-        TakeDamage(damage * (1f + bonus), knockbackDir);
+        return damage * (1f + bonus);
+    }
+
+    protected static void ResetAttackAnimation(Animator animator)
+    {
+        if (animator == null || animator.runtimeAnimatorController == null)
+            return;
+
+        animator.speed = 1f;
+        animator.Rebind();
+        animator.Update(0f);
     }
 
     public virtual void TakeDamage(float damage, Vector2 hitDirection) =>
-        ApplyIncomingDamage(damage, hitDirection, roundDamage: true);
+        ApplyIncomingDamage(CombatStat.ResolveDamage(damage, Armor), hitDirection, roundDamage: true);
+
+    internal void TakeBulletHit(float damage, float armorPenetration, float fixedDamage, Vector2 direction)
+    {
+        float resolved = CombatStat.ResolveDamage(WithIncomingDamageBonus(damage), Armor, armorPenetration, fixedDamage);
+        ApplyIncomingDamage(resolved, direction, roundDamage: true);
+    }
 
     public void ApplyBleed(float maxHealthFraction, int durationSeconds)
     {
@@ -388,30 +427,41 @@ public abstract class Enemy : MonoBehaviour, IDamageable, IPointDrop
     }
     private Coroutine coroutineKnockback;
 
-    private void ApplyKnockback(Vector2 direction)
+    internal void ApplyItemKnockback(Vector2 direction, float force)
+    {
+        if (isDead || currentHealth <= 0f || !isActiveAndEnabled || force <= 0f)
+            return;
+
+        ApplyKnockback(direction, force / Mathf.Max(1f, StatMultiplier), 0.24f);
+    }
+
+    private void ApplyKnockback(Vector2 direction) =>
+        ApplyKnockback(direction, knockbackForce, knockbackDuration);
+
+    private void ApplyKnockback(Vector2 direction, float force, float duration)
     {
         if (coroutineKnockback != null)
         {
             StopCoroutine(coroutineKnockback);
         }
 
-        coroutineKnockback = StartCoroutine(KnockbackRoutine(direction));
+        coroutineKnockback = StartCoroutine(KnockbackRoutine(direction, force, duration));
     }
 
-    private IEnumerator KnockbackRoutine(Vector2 direction)
+    private IEnumerator KnockbackRoutine(Vector2 direction, float force, float duration)
     {
         isKnockedBack = true;
 
         Vector2 dir = direction.normalized;
         float t = 0f;
 
-        while (t < knockbackDuration)
+        while (t < duration)
         {
-            float ratio = 1f - (t / knockbackDuration);
+            float ratio = 1f - t / duration;
 
             if (rb != null)
             {
-                rb.linearVelocity = dir * knockbackForce * ratio;
+                rb.linearVelocity = dir * force * ratio;
             }
 
             t += Time.fixedDeltaTime;

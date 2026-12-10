@@ -90,14 +90,14 @@ AnimationClip:
   m_Events:
   - time: 0.16
     functionName: AnimationEvent_Attack
-    data:
+    data: 
     objectReferenceParameter: {fileID: 0}
     floatParameter: 0
     intParameter: 0
     messageOptions: 0
   - time: 0.46
     functionName: AnimationEvent_AttackEnd
-    data:
+    data: 
     objectReferenceParameter: {fileID: 0}
     floatParameter: 0
     intParameter: 0

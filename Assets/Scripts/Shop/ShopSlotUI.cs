@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public class ShopSlotUI : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
+public class ShopSlotUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     [Header("Common")]
     [SerializeField] private TMP_Text nameText;
@@ -72,6 +72,7 @@ public class ShopSlotUI : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandl
                 break;
             case ShopItemType.Weapon:
             case ShopItemType.Passive:
+            case ShopItemType.Active:
                 SetupImageItem();
                 break;
             case ShopItemType.MemoryExpansion:
@@ -170,16 +171,16 @@ public class ShopSlotUI : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandl
         if (slot == null || slot.IsSold)
             return;
 
+        Transform source = iconImage != null && iconImage.isActiveAndEnabled ? iconImage.transform : transform;
+        Rect bounds = CodeBlockTooltip.GetHoverBounds(source, eventData);
         if (slot.Type == ShopItemType.Weapon)
-            CodeBlockTooltip.Show(slot.Block.targetWeapon, eventData.position);
+            CodeBlockTooltip.Show(slot.Block.targetWeapon, bounds);
         else if (slot.Type == ShopItemType.Passive)
-            CodeBlockTooltip.Show(slot.Passive, eventData.position);
+            CodeBlockTooltip.Show(slot.Passive, bounds);
+        else if (slot.Type == ShopItemType.Active)
+            CodeBlockTooltip.Show(slot.Active, bounds, slot.Active.cooldown);
     }
 
-    public void OnPointerMove(PointerEventData eventData)
-    {
-        CodeBlockTooltip.Move(eventData.position);
-    }
 
     public void OnPointerExit(PointerEventData eventData)
     {

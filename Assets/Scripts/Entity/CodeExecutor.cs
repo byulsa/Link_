@@ -104,7 +104,7 @@ public static class CodeExecutor
 
             if (action == BlockType.DMG)
             {
-                enemy.TakeDamage(WeaponBase.ClampDamage(finalValue));
+                enemy.TakeDamage(weapon.GetCodeHitDamage(finalValue));
                 dealtDamage = true;
             }
             else

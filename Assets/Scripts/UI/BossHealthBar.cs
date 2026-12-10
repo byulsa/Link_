@@ -23,6 +23,9 @@ public sealed class BossHealthBar : MonoBehaviour
     private float healingTime;
     private float deathTime;
     private bool restoreWaveDisplay;
+    private Color defaultHealthColor;
+    private Color defaultDamageTrailColor;
+    private bool cachedColors;
 
     public void Bind(Enemy target)
     {
@@ -33,6 +36,15 @@ public sealed class BossHealthBar : MonoBehaviour
         }
 
         boss = target;
+        if (!cachedColors)
+        {
+            defaultHealthColor = healthFill.color;
+            defaultDamageTrailColor = damageTrail.color;
+            cachedColors = true;
+        }
+        bool whiteTheme = target is WhiteNoiseBossEnemy;
+        healthFill.color = whiteTheme ? Color.white : defaultHealthColor;
+        damageTrail.color = whiteTheme ? new Color(0.72f, 0.72f, 0.78f, defaultDamageTrailColor.a) : defaultDamageTrailColor;
         maxHealth = Mathf.Max(1f, target.MaxHealth);
         lastHealth = target.CurrentHealth;
         damageTime = healingTime = deathTime = 0f;
@@ -51,6 +63,10 @@ public sealed class BossHealthBar : MonoBehaviour
     public void Hide()
     {
         boss = null;
+        if (healthFill != null && cachedColors)
+            healthFill.color = defaultHealthColor;
+        if (damageTrail != null && cachedColors)
+            damageTrail.color = defaultDamageTrailColor;
         if (maxHealth > 0f && healingTrail != null)
             healingTrail.color = healColor;
         maxHealth = 0f;

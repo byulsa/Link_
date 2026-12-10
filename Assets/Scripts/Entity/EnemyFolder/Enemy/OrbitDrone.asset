@@ -9,9 +9,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e06fd069d628bdf41aa8263e168f8aba, type: 3}
+  m_Script: {fileID: 11500000, guid: 6567730986cc42a3a2b3399541944137, type: 3}
   m_Name: OrbitDrone
-  m_EditorClassIdentifier: Assembly-CSharp::EnemyData
+  m_EditorClassIdentifier: Assembly-CSharp::CombatDefinition
+  kind: 3
   enemyName: "\uBD09\uC1C4 \uB4DC\uB860"
   maxHealth: 65
   baseDamage: 4
@@ -21,3 +22,8 @@ MonoBehaviour:
   attackRecoveryTime: 0.5
   enemyPrefab: {fileID: 2171883001476934377, guid: 238004ed12e14fc0a141b332ab320956, type: 3}
   PointDropNum: 12
+  orbitRadius: 4
+  orbitDegreesPerSecond: 130
+  bladeHitRadius: 0.42
+  hitCooldown: 0.65
+  approachTolerance: 0.25

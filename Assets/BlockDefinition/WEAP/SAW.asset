@@ -24,7 +24,7 @@ MonoBehaviour:
   maxValue: 1
   targetWeapon: {fileID: 11400000, guid: 9be032fb34c14942af8815a0780a447f, type: 2}
   shop:
-    available: 1
+    available: 0
     rarity: 0
     basePrice: 100
     selectionWeight: 1

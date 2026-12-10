@@ -134,7 +134,6 @@ MonoBehaviour:
   knockbackDuration: 0.2
   pointReward: 10
   codeDropTable: {fileID: 11400000, guid: 0916e019a2ae1154c9c85932b0a96a4b, type: 2}
-  meleeData: {fileID: 11400000, guid: 437bcbe892ed54240a12ad97296abd25, type: 2}
   animator: {fileID: 728437159095421496}
 --- !u!61 &4676632457033186552
 BoxCollider2D:

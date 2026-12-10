@@ -32,6 +32,13 @@ public class CodeValidator : MonoBehaviour
                 new ValidationResult(false, new List<CodeBlock>(blocks), PlayerStatSyntaxError);
         }
 
+        if (blocks[0].CodeType == BlockType.ITEM)
+        {
+            var nodes = blocks.Select(block => new CodeNode { blockType = block.CodeType }).ToList();
+            return IsValidItemChain(nodes) ? ValidationResult.Success() :
+                new ValidationResult(false, blocks, ItemSyntaxError);
+        }
+
         BlockCategory firstCategory = blocks[0].Definition.category;
 
         Debug.Log($"[CodeValidator] 첫 블록 카테고리: " + $"{firstCategory}");
@@ -105,6 +112,15 @@ public class CodeValidator : MonoBehaviour
             new List<CodeBlock>(blocks),
             WeaponSyntaxError
         );
+    }
+
+    public const string ItemSyntaxError = "ITEM needs CD, IDMG or HEAL, followed by an arithmetic modifier.";
+
+    public static bool IsValidItemChain(IReadOnlyList<CodeNode> nodes)
+    {
+        return nodes != null && nodes.Count >= 3 && nodes[0]?.blockType == BlockType.ITEM
+            && nodes[1]?.blockType is (BlockType.CD or BlockType.IDMG or BlockType.HEAL)
+            && HasValidModifiers(nodes, 2);
     }
 
     public static bool IsValidPlayerStatChain(IReadOnlyList<CodeNode> nodes)

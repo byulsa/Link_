@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public class PassiveInventorySlot : MonoBehaviour, IPointerEnterHandler, IPointerMoveHandler, IPointerExitHandler
+public class PassiveInventorySlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     [SerializeField] private Image icon;
     [SerializeField] private Text label;
@@ -22,13 +22,10 @@ public class PassiveInventorySlot : MonoBehaviour, IPointerEnterHandler, IPointe
     {
         if (passive == null) return;
         hovered = true;
-        CodeBlockTooltip.Show(passive, eventData.position);
+        Transform source = icon != null && icon.isActiveAndEnabled ? icon.transform : transform;
+        CodeBlockTooltip.Show(passive, CodeBlockTooltip.GetHoverBounds(source, eventData));
     }
 
-    public void OnPointerMove(PointerEventData eventData)
-    {
-        if (hovered) CodeBlockTooltip.Move(eventData.position);
-    }
 
     public void OnPointerExit(PointerEventData eventData) => HideTooltip();
     private void OnDisable() => HideTooltip();

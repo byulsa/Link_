@@ -142,7 +142,6 @@ MonoBehaviour:
   knockbackDuration: 0.2
   pointReward: 10
   codeDropTable: {fileID: 11400000, guid: 0916e019a2ae1154c9c85932b0a96a4b, type: 2}
-  meleeData: {fileID: 11400000, guid: cb3f15e3d093f5444a3c6dff5e7d0fd8, type: 2}
   animator: {fileID: 7064839647710968842}
 --- !u!114 &7995478598112939156
 MonoBehaviour:

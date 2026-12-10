@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 302a328d99e74165979414a3c9611ca0, type: 3}
+  m_Name: Acid
+  m_EditorClassIdentifier: Assembly-CSharp::TooltipKeyword
+  keyword: 산성
+  description: 0.2초마다 체력이 1씩 감소하며, 최대 15의 피해를 받습니다. 산성 피해로는 체력이 1 미만으로 내려가지 않습니다.
+  icon: {fileID: -229256013063241344, guid: a2eedf1d04b1da84c8531f77e2934395, type: 3}
+  highlightColor: {r: 0.55, g: 1, b: 0.4, a: 1}

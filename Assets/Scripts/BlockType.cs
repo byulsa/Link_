@@ -22,4 +22,8 @@ public enum BlockType
     HP,
     SIN,
     COS,
+    ITEM,
+    CD,
+    IDMG,
+    HEAL,
 }

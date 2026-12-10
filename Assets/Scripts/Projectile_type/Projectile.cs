@@ -9,6 +9,9 @@ public class Projectile : MonoBehaviour
     [SerializeField]
     private float maxDistance = 10f;
 
+    [SerializeField]
+    private bool alignUpWithDirection;
+
     [Header("Hit")]
     [SerializeField]
     private Vector2 hitboxSize = Vector2.one;
@@ -38,22 +41,21 @@ public class Projectile : MonoBehaviour
 
     private float damage;
     private float currentSpeed;
-    private float speedMultiplier = 1f;
     private float traveledDistance;
     private bool initialized;
     private bool destroyed;
 
-    public void Initialize(Vector2 initialDirection, float damage, Transform player, float statMultiplier = 1f)
+    public void Initialize(Vector2 initialDirection, float damage, Transform player)
     {
         direction = initialDirection.normalized;
+        AlignToDirection();
 
         this.damage = damage;
         playerTransform = player;
 
         traveledDistance = 0f;
         destroyed = false;
-        speedMultiplier = Mathf.Max(1f, statMultiplier);
-        currentSpeed = normalSpeed * speedMultiplier;
+        currentSpeed = normalSpeed;
 
         initialized = true;
     }
@@ -84,12 +86,19 @@ public class Projectile : MonoBehaviour
         direction = Vector2
             .Lerp(direction, targetDirection, trackingLerp * Time.deltaTime)
             .normalized;
+        AlignToDirection();
 
         float slowAmount = Mathf.InverseLerp(0f, 90f, angle);
 
-        float targetSpeed = Mathf.Lerp(normalSpeed, trackingSpeed, slowAmount) * speedMultiplier;
+        float targetSpeed = Mathf.Lerp(normalSpeed, trackingSpeed, slowAmount);
 
         currentSpeed = Mathf.Lerp(currentSpeed, targetSpeed, speedChangeRate * Time.deltaTime);
+    }
+
+    private void AlignToDirection()
+    {
+        if (alignUpWithDirection && direction != Vector2.zero)
+            transform.up = direction;
     }
 
     private void Move()
@@ -109,6 +118,7 @@ public class Projectile : MonoBehaviour
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (!initialized || destroyed) return;
+        if (other.TryGetComponent<WaveCover>(out _)) { DestroyProjectile(); return; }
         if (other.GetComponentInParent<WeaponBase>() != null) return;
 
         Player player = other.GetComponentInParent<Player>();

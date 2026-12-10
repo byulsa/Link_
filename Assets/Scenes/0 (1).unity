@@ -8231,7 +8231,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b4b2cdb9be1a64c47915862040fb93ee, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WeaponManager
-  ownerTransform: {fileID: 1238849280}
+  owner: {fileID: 1238849276}
   weaponParent: {fileID: 1765686559}
   codeEditor: {fileID: 462395163}
   startingWeapon: {fileID: 11400000, guid: 620444e7582a4fb4880ee708e0da7e46, type: 2}

@@ -12,7 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 302a328d99e74165979414a3c9611ca0, type: 3}
   m_Name: Bleed
   m_EditorClassIdentifier: Assembly-CSharp::TooltipKeyword
-  keyword: 출혈
-  description: 적 최대 체력의 1%에 해당하는 피해를 입힙니다.
-  icon: {fileID: 0}
+  keyword: "\uCD9C\uD608"
+  description: "\uC801 \uCD5C\uB300 \uCCB4\uB825\uC758 1%\uC5D0 \uD574\uB2F9\uD558\uB294
+    \uD53C\uD574\uB97C \uC785\uD799\uB2C8\uB2E4."
+  icon: {fileID: 6934086728263231946, guid: a2eedf1d04b1da84c8531f77e2934395, type: 3}
   highlightColor: {r: 1, g: 0.44, b: 0.5, a: 1}

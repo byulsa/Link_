@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06c9c1f6f2975adc991079fdfad7d365, type: 3}
+  m_Name: Shockwave
+  m_EditorClassIdentifier: Assembly-CSharp::ActiveItemDefinition
+  itemName: Shockwave
+  effect: 0
+  cooldown: 30
+  minimumCooldown: 8
+  damage: 0
+  staminaCost: 24
+  healing: 0
+  range: 5
+  knockback: 50
+  icon: {fileID: 152893381809524470, guid: b75076cf6f782904f8cfaeca28d3cf40, type: 3}
+  description: "\uCDA9\uACA9\uD30C\uB97C \uC77C\uC73C\uCF1C \uC8FC\uBCC0 \uC801\uC5D0\uAC8C
+    \uD53C\uD574\uB97C \uC8FC\uACE0 \uBC00\uC5B4\uB0C5\uB2C8\uB2E4."
+  useEffectPrefab: {fileID: 746780634875311028, guid: b7e0c9a914c141b982a59c14bfdeefab, type: 3}
+  arrivalEffectPrefab: {fileID: 0}
+  blinkLineMaterial: {fileID: 0}
+  acquisitionEffectPrefab: {fileID: 0}
+  sound: {fileID: 8300000, guid: d4cab7155af4a5e7ce7dbfd8afc7cd6c, type: 3}

@@ -4,7 +4,7 @@ using UnityEngine;
 
 public class WaveManager : MonoBehaviour
 {
-    private enum IntermissionStep { None, CodeCollection, Shop, CodeEditor }
+    private enum IntermissionStep { None, Stations, WeaponUpgrade, CodeCollection, Shop, CodeEditor, Ready }
     private const DialogueReward UnlockableFeatures =
         DialogueReward.UnlockCodingLog | DialogueReward.UnlockShop | DialogueReward.UnlockCodeCollection;
 
@@ -32,6 +32,18 @@ public class WaveManager : MonoBehaviour
 
     private int currentWaveIndex = -1;
     private IntermissionStep intermissionStep;
+    private IntermissionStep codeEditorReturnStep;
+    private WaveIntermissionStations stations;
+    private bool collectionFinished;
+    private bool shopFinished;
+    private bool upgradeFinished;
+    public bool HasIntermissionWindow => intermissionStep is IntermissionStep.WeaponUpgrade
+        or IntermissionStep.CodeCollection or IntermissionStep.Shop;
+    internal bool CanUseIntermissionStations =>
+        (intermissionStep is IntermissionStep.Stations or IntermissionStep.Ready) && !IsDialoguePlaying;
+    internal bool IsNextWaveReady => intermissionStep == IntermissionStep.Ready;
+    internal bool IsFinalWave => CurrentWaveNumber == TotalWaves &&
+        (followingChapters == null || nextChapterIndex >= followingChapters.Count);
     public bool CanEditCode => intermissionStep == IntermissionStep.CodeEditor && !IsBattleActive && !IsDialoguePlaying;
     private const int CodingLogLimit = 9;
     private readonly Queue<string> codingLog = new Queue<string>();
@@ -65,6 +77,9 @@ public class WaveManager : MonoBehaviour
         Instance = this;
         IsBattleActive = false;
         unlockedFeatures = initiallyUnlockedFeatures;
+        stations = GetComponent<WaveIntermissionStations>();
+        if (stations == null)
+            stations = gameObject.AddComponent<WaveIntermissionStations>();
     }
 
     private void OnDestroy()
@@ -84,21 +99,82 @@ public class WaveManager : MonoBehaviour
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
     private void Update()
     {
-        if (!Input.GetKeyDown(KeyCode.F8) || Time.timeScale == 0f || enemySpawner == null || TotalWaves == 0)
+        if (Time.timeScale == 0f || enemySpawner == null || TotalWaves == 0)
             return;
 
-        int bossWaveIndex = chapterData.waves.FindIndex(wave => wave != null && wave.boss != null);
-        if (bossWaveIndex < 0 || (IsBattleActive && currentWaveIndex == bossWaveIndex))
+        if (Input.GetKeyDown(KeyCode.F7))
+        {
+            if (IsChapterComplete)
+                return;
+
+            bool endsChapter = CurrentWaveNumber == TotalWaves;
+            ResetForWaveDebug();
+            if (endsChapter)
+                AdvanceWave();
+            else
+                StartWave(currentWaveIndex + 1);
+        }
+        else if (Input.GetKeyDown(KeyCode.F8))
+        {
+            int index = chapterData.waves.FindIndex(wave => wave != null && wave.boss != null);
+            if (index < 0 || (IsBattleActive && currentWaveIndex == index))
+                return;
+
+            ResetForWaveDebug(convertRewards: false);
+            FindAnyObjectByType<Player>()?.ResetHealthForBossTest();
+            StartWave(index);
+        }
+        else if (Input.GetKeyDown(KeyCode.F9))
+        {
+            JumpToTilemapPatternWave();
+        }
+    }
+
+    private void JumpToTilemapPatternWave()
+    {
+        const int targetChapter = 2;
+        const int targetIndex = 4;
+        if (CurrentChapterNumber == targetChapter)
+        {
+            if (TotalWaves <= targetIndex || chapterData.waves[targetIndex] == null)
+                return;
+
+            ResetForWaveDebug();
+            StartWave(targetIndex);
+            return;
+        }
+
+        if (CurrentChapterNumber != targetChapter - 1 || followingChapters == null ||
+            nextChapterIndex >= followingChapters.Count)
             return;
 
+        ChapterData nextChapter = followingChapters[nextChapterIndex];
+        if (nextChapter == null || nextChapter.waves == null ||
+            nextChapter.waves.Count <= targetIndex || nextChapter.waves[targetIndex] == null)
+            return;
+
+        ResetForWaveDebug();
+        CurrentStatMultiplier = chapterStartMultiplier *
+            Mathf.Pow(Mathf.Clamp(waveStatGrowth, 1f, 1.3f), TotalWaves - 1);
+        CompleteChapter();
+        if (StartNextChapter(nextChapter, targetIndex))
+            nextChapterIndex++;
+    }
+
+    private void ResetForWaveDebug(bool convertRewards = true)
+    {
         dialogueView?.Cancel();
+        stations.Hide();
         dataCollectionUI?.CloseForBossTest();
         codePanel?.SetOpen(false);
         intermissionStep = IntermissionStep.None;
         IsBattleActive = false;
         enemySpawner.ResetForBossTest();
-        FindAnyObjectByType<Player>()?.ResetHealthForBossTest();
-        StartWave(bossWaveIndex);
+
+        if (convertRewards)
+            dataCollectionUI?.ConvertPendingRewardsToPoints();
+
+        ProgressChanged?.Invoke();
     }
 #endif
 
@@ -140,22 +216,89 @@ public class WaveManager : MonoBehaviour
         if (!IsBattleActive) return;
         IsBattleActive = false;
         ProgressChanged?.Invoke();
-        PlayDialogueThen(CurrentWave?.dialogueAfterWave, OpenCodeCollection);
+        collectionFinished = shopFinished = upgradeFinished = false;
+        PlayDialogueThen(CurrentWave?.dialogueAfterWave, ShowStations);
     }
 
-    private void OpenCodeCollection()
+    private void ShowStations()
     {
-        if (dataCollectionUI == null || !IsCodeCollectionUnlocked)
-        {
-            if (dataCollectionUI != null)
-                dataCollectionUI.ConvertPendingRewardsToPoints();
+        intermissionStep = IntermissionStep.Stations;
+        if (stations.Show(this, !upgradeFinished,
+            !collectionFinished && IsCodeCollectionUnlocked && dataCollectionUI != null && dataCollectionUI.CanOpenCollection,
+            !shopFinished && IsShopUnlocked && dataCollectionUI != null && dataCollectionUI.CanOpenShop))
+            return;
 
-            OpenShop();
+        FinishStations();
+    }
+
+    internal void FinishStations()
+    {
+        if (intermissionStep != IntermissionStep.Stations || IsDialoguePlaying)
+            return;
+
+        stations.Hide();
+        if (!collectionFinished)
+            dataCollectionUI?.ConvertPendingRewardsToPoints();
+
+        // Skipping a station still advances any feature unlocks assigned to its dialogue.
+        if (!collectionFinished && IsCodeCollectionUnlocked && CurrentWave?.dialogueAfterCodeCollection != null)
+            GrantDialogueReward(CurrentWave.dialogueAfterCodeCollection.completionReward);
+        if (!shopFinished && IsShopUnlocked && CurrentWave?.dialogueAfterShop != null)
+            GrantDialogueReward(CurrentWave.dialogueAfterShop.completionReward);
+
+        intermissionStep = IntermissionStep.None;
+        OpenCodeEditor();
+    }
+
+    internal void OpenStation(WaveIntermissionStations.Station station)
+    {
+        if (!CanUseIntermissionStations)
+            return;
+
+        if (station == WaveIntermissionStations.Station.NextWave)
+        {
+            if (!IsNextWaveReady)
+            {
+                FinishStations();
+                return;
+            }
+
+            stations.Hide();
+            codePanel?.SetOpen(false);
+            intermissionStep = IntermissionStep.None;
+            AdvanceWave();
             return;
         }
 
-        intermissionStep = IntermissionStep.CodeCollection;
-        dataCollectionUI.Open();
+        if (intermissionStep != IntermissionStep.Stations)
+            return;
+
+        codePanel?.SetOpen(false);
+        switch (station)
+        {
+            case WaveIntermissionStations.Station.Upgrade:
+                intermissionStep = IntermissionStep.WeaponUpgrade;
+                stations.OpenUpgrade();
+                break;
+            case WaveIntermissionStations.Station.Collection:
+                intermissionStep = IntermissionStep.CodeCollection;
+                dataCollectionUI.Open();
+                break;
+            case WaveIntermissionStations.Station.Shop:
+                intermissionStep = IntermissionStep.Shop;
+                if (!dataCollectionUI.TryOpenShop())
+                    TryFinishShop();
+                break;
+        }
+    }
+
+    internal void CloseUpgrade(bool upgraded)
+    {
+        if (intermissionStep != IntermissionStep.WeaponUpgrade)
+            return;
+
+        upgradeFinished = upgraded;
+        ShowStations();
     }
 
     public bool TryFinishCodeCollection()
@@ -163,17 +306,10 @@ public class WaveManager : MonoBehaviour
         if (intermissionStep != IntermissionStep.CodeCollection)
             return false;
 
-        intermissionStep = IntermissionStep.None;
-        PlayDialogueThen(CurrentWave?.dialogueAfterCodeCollection, OpenShop);
+        collectionFinished = true;
+        intermissionStep = IntermissionStep.Stations;
+        PlayDialogueThen(CurrentWave?.dialogueAfterCodeCollection, ShowStations);
         return true;
-    }
-
-    private void OpenShop()
-    {
-        if (IsShopUnlocked && dataCollectionUI != null && dataCollectionUI.TryOpenShop())
-            intermissionStep = IntermissionStep.Shop;
-        else
-            OpenCodeEditor();
     }
 
     public bool TryFinishShop()
@@ -181,19 +317,30 @@ public class WaveManager : MonoBehaviour
         if (intermissionStep != IntermissionStep.Shop)
             return false;
 
-        intermissionStep = IntermissionStep.None;
-        PlayDialogueThen(CurrentWave?.dialogueAfterShop, OpenCodeEditor);
+        shopFinished = true;
+        intermissionStep = IntermissionStep.Stations;
+        PlayDialogueThen(CurrentWave?.dialogueAfterShop, ShowStations);
         return true;
     }
 
-    private void OpenCodeEditor()
+    internal bool TryReopenCodeEditor()
+    {
+        if (!CanUseIntermissionStations || codePanel == null)
+            return false;
+
+        OpenCodeEditor(intermissionStep);
+        return true;
+    }
+
+    private void OpenCodeEditor(IntermissionStep returnStep = IntermissionStep.None)
     {
         if (codePanel == null)
         {
-            AdvanceWave();
+            ShowNextWaveStation();
             return;
         }
 
+        codeEditorReturnStep = returnStep;
         intermissionStep = IntermissionStep.CodeEditor;
         codePanel.SetOpen(true);
     }
@@ -205,6 +352,8 @@ public class WaveManager : MonoBehaviour
 
         if (intermissionStep == IntermissionStep.Shop)
             codePanel?.CloseShop();
+        else if (intermissionStep == IntermissionStep.Stations)
+            FinishStations();
         else if (intermissionStep == IntermissionStep.CodeEditor)
             codePanel?.CloseCodeEditor();
     }
@@ -214,8 +363,20 @@ public class WaveManager : MonoBehaviour
         if (intermissionStep != IntermissionStep.CodeEditor)
             return;
 
-        intermissionStep = IntermissionStep.None;
-        PlayDialogueThen(CurrentWave?.dialogueAfterCodeEditor, AdvanceWave);
+        if (codeEditorReturnStep != IntermissionStep.None)
+        {
+            intermissionStep = codeEditorReturnStep;
+            codeEditorReturnStep = IntermissionStep.None;
+            return;
+        }
+
+        PlayDialogueThen(CurrentWave?.dialogueAfterCodeEditor, ShowNextWaveStation);
+    }
+
+    private void ShowNextWaveStation()
+    {
+        intermissionStep = IntermissionStep.Ready;
+        stations.Show(this, false, false, false);
     }
 
     private void PlayDialogueThen(WaveDialogue dialogue, Action continuation)
@@ -294,11 +455,13 @@ public class WaveManager : MonoBehaviour
         }
     }
 
-    public bool StartNextChapter(ChapterData nextChapter)
+    public bool StartNextChapter(ChapterData nextChapter) => StartNextChapter(nextChapter, 0);
+
+    private bool StartNextChapter(ChapterData nextChapter, int waveIndex)
     {
         if (IsBattleActive || IsDialoguePlaying || !IsChapterComplete || nextChapter == null ||
-            nextChapter.waves == null || nextChapter.waves.Count == 0 ||
-            nextChapter.waves[0] == null || enemySpawner == null) return false;
+            nextChapter.waves == null || waveIndex < 0 || waveIndex >= nextChapter.waves.Count ||
+            nextChapter.waves[waveIndex] == null || enemySpawner == null) return false;
         // Carry the previous chapter's final stats forward; do not reset to base stats.
         chapterStartMultiplier = CurrentStatMultiplier * Mathf.Max(1f, chapterStatGrowth);
         chapterData = nextChapter;
@@ -306,7 +469,7 @@ public class WaveManager : MonoBehaviour
         unlockedFeatures |= DialogueReward.UnlockShop;
         currentWaveIndex = -1;
         IsChapterComplete = false;
-        StartWave(0);
+        StartWave(waveIndex);
         return true;
     }
 
